@@ -1,0 +1,16 @@
+# Node/Nest backend
+belote-backend/node_modules/
+belote-backend/dist/
+belote-backend/dist-test/
+belote-backend/.env
+belote-backend/coverage/
+
+# Flutter/Dart generated files
+**/.dart_tool/
+**/build/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.packages
+**/pubspec_overrides.yaml
+belote-flutter/packages/belote_game/pubspec.lock
+**/.idea/

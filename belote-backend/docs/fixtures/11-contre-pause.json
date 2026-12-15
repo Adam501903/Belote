@@ -1,0 +1,126 @@
+{
+  "protocolVersion": 1,
+  "gameId": "opaque-backend-instance-id",
+  "matchId": 123,
+  "practiceMode": true,
+  "targetScore": 1000,
+  "revision": 1,
+  "phase": "BIDDING",
+  "serverTimeMs": 1797120001000,
+  "handNumber": 1,
+  "dealerId": "firebase-uid-dave",
+  "currentPlayerId": "firebase-uid-bob",
+  "players": [
+    {
+      "id": "firebase-uid-alice",
+      "name": "Alice",
+      "team": 0,
+      "cardCount": 8,
+      "belote": 0,
+      "ready": false
+    },
+    {
+      "id": "firebase-uid-bob",
+      "name": "Bob",
+      "team": 1,
+      "cardCount": 8,
+      "belote": 0,
+      "ready": false
+    },
+    {
+      "id": "firebase-uid-carol",
+      "name": "Carol",
+      "team": 0,
+      "cardCount": 8,
+      "belote": 0,
+      "ready": false
+    },
+    {
+      "id": "firebase-uid-dave",
+      "name": "Dave",
+      "team": 1,
+      "cardCount": 8,
+      "belote": 0,
+      "ready": false
+    }
+  ],
+  "bids": [
+    {
+      "seat": 0,
+      "kind": "bid",
+      "points": 100,
+      "suit": "hearts"
+    }
+  ],
+  "contract": {
+    "seat": 0,
+    "points": 100,
+    "suit": "hearts",
+    "multiplier": 1
+  },
+  "bidPause": true,
+  "trick": [],
+  "tricks": [
+    0,
+    0
+  ],
+  "tricksBySeat": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "points": [
+    0,
+    0
+  ],
+  "scores": [
+    0,
+    0
+  ],
+  "history": [],
+  "self": {
+    "playerId": "firebase-uid-dave",
+    "hand": [
+      {
+        "rank": "7",
+        "suit": "hearts"
+      },
+      {
+        "rank": "8",
+        "suit": "spades"
+      },
+      {
+        "rank": "7",
+        "suit": "spades"
+      },
+      {
+        "rank": "J",
+        "suit": "clubs"
+      },
+      {
+        "rank": "9",
+        "suit": "clubs"
+      },
+      {
+        "rank": "8",
+        "suit": "clubs"
+      },
+      {
+        "rank": "K",
+        "suit": "diamonds"
+      },
+      {
+        "rank": "Q",
+        "suit": "diamonds"
+      }
+    ],
+    "legalCards": [],
+    "legalBids": {
+      "turn": false,
+      "contre": true,
+      "surcontre": false
+    },
+    "canClaim": false
+  }
+}

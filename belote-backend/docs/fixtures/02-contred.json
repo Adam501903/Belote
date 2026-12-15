@@ -1,0 +1,130 @@
+{
+  "protocolVersion": 1,
+  "gameId": "opaque-backend-instance-id",
+  "matchId": 123,
+  "practiceMode": true,
+  "targetScore": 1000,
+  "revision": 2,
+  "phase": "BIDDING",
+  "serverTimeMs": 1797120002000,
+  "turnDeadlineMs": 1797120032000,
+  "handNumber": 1,
+  "dealerId": "firebase-uid-dave",
+  "currentPlayerId": "firebase-uid-carol",
+  "players": [
+    {
+      "id": "firebase-uid-alice",
+      "name": "Alice",
+      "team": 0,
+      "cardCount": 8,
+      "belote": 0,
+      "ready": false
+    },
+    {
+      "id": "firebase-uid-bob",
+      "name": "Bob",
+      "team": 1,
+      "cardCount": 8,
+      "belote": 0,
+      "ready": false
+    },
+    {
+      "id": "firebase-uid-carol",
+      "name": "Carol",
+      "team": 0,
+      "cardCount": 8,
+      "belote": 0,
+      "ready": false
+    },
+    {
+      "id": "firebase-uid-dave",
+      "name": "Dave",
+      "team": 1,
+      "cardCount": 8,
+      "belote": 0,
+      "ready": false
+    }
+  ],
+  "bids": [
+    {
+      "seat": 0,
+      "kind": "bid",
+      "points": 100,
+      "suit": "hearts"
+    },
+    {
+      "seat": 1,
+      "kind": "contre"
+    }
+  ],
+  "contract": {
+    "seat": 0,
+    "points": 100,
+    "suit": "hearts",
+    "multiplier": 2
+  },
+  "trick": [],
+  "tricks": [
+    0,
+    0
+  ],
+  "tricksBySeat": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "points": [
+    0,
+    0
+  ],
+  "scores": [
+    0,
+    0
+  ],
+  "history": [],
+  "self": {
+    "playerId": "firebase-uid-carol",
+    "hand": [
+      {
+        "rank": "A",
+        "suit": "hearts"
+      },
+      {
+        "rank": "10",
+        "suit": "hearts"
+      },
+      {
+        "rank": "J",
+        "suit": "spades"
+      },
+      {
+        "rank": "9",
+        "suit": "spades"
+      },
+      {
+        "rank": "K",
+        "suit": "clubs"
+      },
+      {
+        "rank": "Q",
+        "suit": "clubs"
+      },
+      {
+        "rank": "A",
+        "suit": "diamonds"
+      },
+      {
+        "rank": "10",
+        "suit": "diamonds"
+      }
+    ],
+    "legalCards": [],
+    "legalBids": {
+      "turn": true,
+      "contre": false,
+      "surcontre": true
+    },
+    "canClaim": false
+  }
+}

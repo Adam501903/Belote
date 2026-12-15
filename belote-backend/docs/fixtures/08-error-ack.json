@@ -1,0 +1,6 @@
+{
+  "success": false,
+  "code": "CONFLICT",
+  "message": "You cannot play that card",
+  "actionId": "client-action-0001"
+}

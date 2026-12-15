@@ -1,0 +1,117 @@
+{
+  "protocolVersion": 1,
+  "gameId": "opaque-backend-instance-id",
+  "matchId": 123,
+  "practiceMode": true,
+  "targetScore": 1000,
+  "revision": 0,
+  "phase": "BIDDING",
+  "serverTimeMs": 1797120000000,
+  "turnDeadlineMs": 1797120060000,
+  "handNumber": 1,
+  "dealerId": "firebase-uid-dave",
+  "currentPlayerId": "firebase-uid-alice",
+  "players": [
+    {
+      "id": "firebase-uid-alice",
+      "name": "Alice",
+      "team": 0,
+      "cardCount": 8,
+      "belote": 0,
+      "ready": false
+    },
+    {
+      "id": "firebase-uid-bob",
+      "name": "Bob",
+      "team": 1,
+      "cardCount": 8,
+      "belote": 0,
+      "ready": false
+    },
+    {
+      "id": "firebase-uid-carol",
+      "name": "Carol",
+      "team": 0,
+      "cardCount": 8,
+      "belote": 0,
+      "ready": false
+    },
+    {
+      "id": "firebase-uid-dave",
+      "name": "Dave",
+      "team": 1,
+      "cardCount": 8,
+      "belote": 0,
+      "ready": false
+    }
+  ],
+  "bids": [],
+  "trick": [],
+  "tricks": [
+    0,
+    0
+  ],
+  "tricksBySeat": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "points": [
+    0,
+    0
+  ],
+  "scores": [
+    0,
+    0
+  ],
+  "history": [],
+  "self": {
+    "playerId": "firebase-uid-alice",
+    "hand": [
+      {
+        "rank": "J",
+        "suit": "hearts"
+      },
+      {
+        "rank": "K",
+        "suit": "hearts"
+      },
+      {
+        "rank": "Q",
+        "suit": "hearts"
+      },
+      {
+        "rank": "A",
+        "suit": "spades"
+      },
+      {
+        "rank": "10",
+        "suit": "spades"
+      },
+      {
+        "rank": "7",
+        "suit": "clubs"
+      },
+      {
+        "rank": "8",
+        "suit": "diamonds"
+      },
+      {
+        "rank": "9",
+        "suit": "diamonds"
+      }
+    ],
+    "legalCards": [],
+    "legalBids": {
+      "turn": true,
+      "minPoints": 90,
+      "beloteSuits": [
+        "hearts"
+      ],
+      "contre": false,
+      "surcontre": false
+    },
+    "canClaim": false
+  }
+}

@@ -1,0 +1,126 @@
+{
+  "protocolVersion": 1,
+  "gameId": "opaque-backend-instance-id",
+  "matchId": 124,
+  "practiceMode": true,
+  "targetScore": 1000,
+  "revision": 4,
+  "phase": "PLAYING",
+  "serverTimeMs": 1797120000000,
+  "turnDeadlineMs": 1797120030000,
+  "handNumber": 1,
+  "dealerId": "firebase-uid-dave",
+  "currentPlayerId": "firebase-uid-alice",
+  "players": [
+    {
+      "id": "firebase-uid-alice",
+      "name": "Alice",
+      "team": 0,
+      "cardCount": 3,
+      "belote": 0,
+      "ready": false
+    },
+    {
+      "id": "firebase-uid-bob",
+      "name": "Bob",
+      "team": 1,
+      "cardCount": 3,
+      "belote": 0,
+      "ready": false
+    },
+    {
+      "id": "firebase-uid-carol",
+      "name": "Carol",
+      "team": 0,
+      "cardCount": 3,
+      "belote": 0,
+      "ready": false
+    },
+    {
+      "id": "firebase-uid-dave",
+      "name": "Dave",
+      "team": 1,
+      "cardCount": 3,
+      "belote": 0,
+      "ready": false
+    }
+  ],
+  "bids": [
+    {
+      "seat": 0,
+      "kind": "bid",
+      "points": 90,
+      "suit": "hearts"
+    },
+    {
+      "seat": 1,
+      "kind": "pass"
+    },
+    {
+      "seat": 2,
+      "kind": "pass"
+    },
+    {
+      "seat": 3,
+      "kind": "pass"
+    }
+  ],
+  "contract": {
+    "seat": 0,
+    "points": 90,
+    "suit": "hearts",
+    "multiplier": 1
+  },
+  "trick": [],
+  "tricks": [
+    4,
+    1
+  ],
+  "tricksBySeat": [
+    3,
+    1,
+    1,
+    0
+  ],
+  "points": [
+    80,
+    22
+  ],
+  "scores": [
+    0,
+    0
+  ],
+  "history": [],
+  "self": {
+    "playerId": "firebase-uid-alice",
+    "hand": [
+      {
+        "rank": "A",
+        "suit": "spades"
+      },
+      {
+        "rank": "10",
+        "suit": "spades"
+      },
+      {
+        "rank": "A",
+        "suit": "clubs"
+      }
+    ],
+    "legalCards": [
+      {
+        "rank": "A",
+        "suit": "spades"
+      },
+      {
+        "rank": "10",
+        "suit": "spades"
+      },
+      {
+        "rank": "A",
+        "suit": "clubs"
+      }
+    ],
+    "canClaim": true
+  }
+}

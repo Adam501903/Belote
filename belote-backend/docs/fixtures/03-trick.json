@@ -1,0 +1,157 @@
+{
+  "protocolVersion": 1,
+  "gameId": "opaque-backend-instance-id",
+  "matchId": 123,
+  "practiceMode": true,
+  "targetScore": 1000,
+  "revision": 6,
+  "phase": "PLAYING",
+  "serverTimeMs": 1797120005000,
+  "turnDeadlineMs": 1797120035000,
+  "handNumber": 1,
+  "dealerId": "firebase-uid-dave",
+  "currentPlayerId": "firebase-uid-carol",
+  "players": [
+    {
+      "id": "firebase-uid-alice",
+      "name": "Alice",
+      "team": 0,
+      "cardCount": 7,
+      "belote": 1,
+      "ready": false
+    },
+    {
+      "id": "firebase-uid-bob",
+      "name": "Bob",
+      "team": 1,
+      "cardCount": 7,
+      "belote": 0,
+      "ready": false
+    },
+    {
+      "id": "firebase-uid-carol",
+      "name": "Carol",
+      "team": 0,
+      "cardCount": 8,
+      "belote": 0,
+      "ready": false
+    },
+    {
+      "id": "firebase-uid-dave",
+      "name": "Dave",
+      "team": 1,
+      "cardCount": 8,
+      "belote": 0,
+      "ready": false
+    }
+  ],
+  "bids": [
+    {
+      "seat": 0,
+      "kind": "bid",
+      "points": 100,
+      "suit": "hearts"
+    },
+    {
+      "seat": 1,
+      "kind": "contre"
+    },
+    {
+      "seat": 2,
+      "kind": "pass"
+    },
+    {
+      "seat": 0,
+      "kind": "pass"
+    }
+  ],
+  "contract": {
+    "seat": 0,
+    "points": 100,
+    "suit": "hearts",
+    "multiplier": 2
+  },
+  "trick": [
+    {
+      "seat": 0,
+      "card": {
+        "suit": "hearts",
+        "rank": "K"
+      }
+    },
+    {
+      "seat": 1,
+      "card": {
+        "suit": "hearts",
+        "rank": "9"
+      }
+    }
+  ],
+  "tricks": [
+    0,
+    0
+  ],
+  "tricksBySeat": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "points": [
+    0,
+    0
+  ],
+  "scores": [
+    0,
+    0
+  ],
+  "history": [],
+  "self": {
+    "playerId": "firebase-uid-carol",
+    "hand": [
+      {
+        "rank": "A",
+        "suit": "hearts"
+      },
+      {
+        "rank": "10",
+        "suit": "hearts"
+      },
+      {
+        "rank": "J",
+        "suit": "spades"
+      },
+      {
+        "rank": "9",
+        "suit": "spades"
+      },
+      {
+        "rank": "K",
+        "suit": "clubs"
+      },
+      {
+        "rank": "Q",
+        "suit": "clubs"
+      },
+      {
+        "rank": "A",
+        "suit": "diamonds"
+      },
+      {
+        "rank": "10",
+        "suit": "diamonds"
+      }
+    ],
+    "legalCards": [
+      {
+        "rank": "A",
+        "suit": "hearts"
+      },
+      {
+        "rank": "10",
+        "suit": "hearts"
+      }
+    ],
+    "canClaim": false
+  }
+}
