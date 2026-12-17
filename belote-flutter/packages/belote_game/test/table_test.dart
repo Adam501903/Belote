@@ -473,26 +473,30 @@ void main() {
     await run(tester, 2400);
   });
 
-  testWidgets('a result is each team\'s cards and what they brought',
+  testWidgets(
+      'a result is the defenders\' count, rounded, and what each team scores',
       (tester) async {
     for (final size in _sizes) {
       for (final (viewer, us, them) in [
-        ('alice', ['117', '+140'], ['45', '+40']),
-        ('bob', ['45', '+40'], ['117', '+140']),
+        ('alice', ['+120', '100 + 20 belote'], ['+60']),
+        ('bob', ['+60'], ['+120', '100 + 20 belote']),
       ]) {
         await pumpTable(
             tester,
             fixture('06-hand-complete', (json) {
               (json['self']! as Map)['playerId'] = 'firebase-uid-$viewer';
               (json['lastHand']! as Map)
-                ..['cards'] = [117, 45]
-                ..['score'] = [140, 40];
+                // 66 counts as 60, so the others have 100.
+                ..['cards'] = [96, 66]
+                ..['points'] = [120, 60]
+                ..['score'] = [120, 60];
             }),
             size: size);
         // Alice's team bid.
         final bidder = viewer == 'alice' ? 'US' : 'THEM';
         for (final (label, texts) in [
           ('bid', [bidder, '100', '×2']),
+          ('tally', [viewer == 'alice' ? 'THEM' : 'US', '66', '60']),
           ('US', ['US', ...us]),
           ('THEM', ['THEM', ...them]),
         ]) {

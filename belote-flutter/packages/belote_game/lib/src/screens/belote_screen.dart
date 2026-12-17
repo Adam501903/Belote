@@ -1628,39 +1628,55 @@ class _BeloteScreenState extends State<BeloteScreen> {
         ),
       );
 
-  /// Who bid what, then for each team the card points it collected and what they brought.
+  /// Who bid what, the defenders' count, which alone decides the hand, and what each team scores.
   Widget _resultText(GameSnapshot snapshot, HandResultView hand, int mine) {
     final contract = hand.contract;
     final weBid = contract.seat % 2 == mine;
     const bidStyle = TextStyle(
         color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800);
+    final defenders = 1 - contract.seat % 2;
+    final belote = hand.beloteTeam;
+    // Whoever holds it, its 20 goes to the other team if the holders score nothing.
+    final beloteTo =
+        belote == null || hand.score[belote] > 0 ? belote : 1 - belote;
     Widget row(String label, int team, Color color) => Row(
           key: ValueKey('result-$label'),
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(width: 56, child: Text(label, style: _small)),
             SizedBox(
-              width: 48,
-              child: Text('${hand.cards[team]}',
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700)),
-            ),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 12),
-              child: Icon(Icons.arrow_forward_rounded,
-                  color: Colors.white38, size: 18),
-            ),
-            SizedBox(
               width: 78,
               child: Text('+${hand.score[team]}',
                   style: TextStyle(
                       color: color, fontSize: 26, fontWeight: FontWeight.w800)),
             ),
+            // Kept free in the other row, so the columns line up.
+            if (belote != null)
+              SizedBox(
+                width: 116,
+                child: team != beloteTo
+                    ? null
+                    : Text('${hand.score[team] - 20} + 20 belote',
+                        style: _small.copyWith(
+                            color: _gold, fontWeight: FontWeight.w700)),
+              ),
           ],
         );
+    final tally = Row(
+      key: const ValueKey('result-tally'),
+      mainAxisSize: MainAxisSize.min,
+      spacing: 8,
+      children: [
+        Text(weBid ? 'THEM' : 'US',
+            style:
+                bidStyle.copyWith(fontSize: 15, color: weBid ? _pink : _green)),
+        Text('${hand.cards[defenders]}', style: bidStyle),
+        const Icon(Icons.arrow_forward_rounded,
+            color: Colors.white38, size: 18),
+        Text('${hand.points[defenders] - (belote == defenders ? 20 : 0)}',
+            style: bidStyle),
+      ],
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -1678,6 +1694,11 @@ class _BeloteScreenState extends State<BeloteScreen> {
           ],
         ),
         const SizedBox(height: 6),
+        // A failed claim gives everything away, whatever the cards.
+        if (snapshot.claim?.good != false) ...[
+          tally,
+          const SizedBox(height: 6),
+        ],
         row('US', mine, _green),
         row('THEM', 1 - mine, _pink),
         if (snapshot.claim case final claim? when !claim.good)
