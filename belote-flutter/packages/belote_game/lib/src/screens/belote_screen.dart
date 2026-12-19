@@ -50,6 +50,9 @@ class _BeloteScreenState extends State<BeloteScreen> {
   /// The revision this player last moved at, so a double tap does not send two moves.
   int? _movedAt;
 
+  /// The cards being dragged, one or the whole hand, and how far. Dropped in the middle, they wait there for the server.
+  ({List<CardView> cards, Offset by})? _held;
+
   // Motion. The server sends whole tables, so what moved is worked out from one snapshot to the next.
   final _canvasKey = GlobalKey();
   final Map<CardView, GlobalKey> _handKeys = {};
@@ -97,6 +100,9 @@ class _BeloteScreenState extends State<BeloteScreen> {
   static const _handCard = 122.0;
   static const _trickCard = 100.0;
   static const _backCard = 52.0;
+
+  /// Room above the hand for the grip that drags all of it.
+  static const _gripSpace = 46.0;
 
   @override
   void initState() {
@@ -150,8 +156,12 @@ class _BeloteScreenState extends State<BeloteScreen> {
         _peeking = false;
       }
       _follow(snapshot, before);
+      if (snapshot.revision != before?.revision) _held = null;
     }
-    if (_controller.errorMessage != null) _movedAt = null;
+    if (_controller.errorMessage != null && _movedAt != null) {
+      _movedAt = null;
+      _held = null;
+    }
     _refresh();
   }
 
@@ -803,6 +813,15 @@ class _BeloteScreenState extends State<BeloteScreen> {
             top: _trickSpot.dy - _backCard * 0.8,
             child: CardDeck(height: _backCard * 1.6, shuffles: _shuffles),
           ),
+        if (_held != null && _movedAt != snapshot.revision)
+          Positioned.fromRect(
+            // Between the side players.
+            rect: Rect.fromCenter(
+                center: _trickSpot,
+                width: tall ? 200 : 340,
+                height: tall ? 300 : 236),
+            child: _dropZone(snapshot),
+          ),
         for (final play in plays)
           _tableCard(snapshot, play, wins: shownTrick?.winner == play.seat),
         if (snapshot.phase == 'BIDDING' && !_dealing)
@@ -863,7 +882,9 @@ class _BeloteScreenState extends State<BeloteScreen> {
           left: tall ? 34 : center - 230,
           right: tall ? 34 : center - 230,
           top: tall ? canvas.height * 0.4 + 108 : 156,
-          bottom: canvas.height - handTop + 20,
+          bottom: canvas.height -
+              handTop +
+              (_canClaim(snapshot) ? _gripSpace + 16 : 20),
           child: Align(
             alignment: tall ? Alignment.center : Alignment.bottomCenter,
             child: FittedBox(
@@ -877,9 +898,9 @@ class _BeloteScreenState extends State<BeloteScreen> {
         Positioned(
           key: ValueKey('seat-${seats[0].id}'),
           left: center - handWidth / 2,
-          top: handTop - 16,
+          top: handTop - 16 - _gripSpace,
           width: handWidth,
-          height: _handCard + 16,
+          height: _handCard + 16 + _gripSpace,
           child: _hand(snapshot, handWidth),
         ),
         Positioned(
@@ -1389,7 +1410,9 @@ class _BeloteScreenState extends State<BeloteScreen> {
       key: ValueKey('trick-${play.card}'),
       left: at.dx - _trickCard * cardAspect / 2,
       top: at.dy - _trickCard / 2,
-      child: DecoratedBox(
+      // Another card can be dropped on it.
+      child: IgnorePointer(
+          child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(10),
           boxShadow:
@@ -1409,7 +1432,7 @@ class _BeloteScreenState extends State<BeloteScreen> {
             faceUp: origin?.faceUp ?? false,
           ),
         ),
-      ),
+      )),
     );
   }
 
@@ -1426,50 +1449,178 @@ class _BeloteScreenState extends State<BeloteScreen> {
         snapshot.legalCards.isNotEmpty &&
         !_settling &&
         _movedAt != snapshot.revision;
+    final held = _held?.cards ?? const <CardView>[];
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        for (final (index, card) in hand.indexed)
-          _handCardAt(card, left + step * index,
-              playable: choosing && snapshot.legalCards.contains(card),
-              dimmed: choosing && !snapshot.legalCards.contains(card)),
+        // What is dragged goes over the rest.
+        for (final lifted in [false, true])
+          for (final (index, card) in hand.indexed)
+            if (held.contains(card) == lifted)
+              _handCardAt(card, left + step * index,
+                  playable: choosing && snapshot.legalCards.contains(card),
+                  dimmed: choosing && !snapshot.legalCards.contains(card)),
+        if (_canClaim(snapshot)) _grip(snapshot, width),
       ],
     );
   }
 
+  void _playCard(CardView card) {
+    setState(() => _movedAt = _controller.snapshot!.revision);
+    _controller.play(card);
+  }
+
+  /// Lets [child] drag [cards]. The cards themselves follow the pointer, so there is no separate picture of them.
+  Widget _draggable(List<CardView> cards,
+          {required bool enabled, required Widget child}) =>
+      Draggable<List<CardView>>(
+        data: cards,
+        feedback: const SizedBox.shrink(),
+        maxSimultaneousDrags:
+            enabled && (_held == null || _held!.cards == cards) ? 1 : 0,
+        onDragStarted: () =>
+            setState(() => _held = (cards: cards, by: Offset.zero)),
+        onDragUpdate: (details) {
+          final held = _held;
+          final canvas =
+              _canvasKey.currentContext?.findRenderObject() as RenderBox?;
+          if (held == null || canvas == null) return;
+          final at = details.globalPosition;
+          setState(() => _held = (
+                cards: held.cards,
+                by: held.by +
+                    canvas.globalToLocal(at) -
+                    canvas.globalToLocal(at - details.delta),
+              ));
+        },
+        onDragEnd: (details) {
+          final held = _held;
+          if (details.wasAccepted || held == null) return;
+          setState(() => _held = null);
+          // A mouse that slipped a little during a click.
+          if (cards.length == 1 && held.by.distance < 12) {
+            _playCard(cards.single);
+          }
+        },
+        child: child,
+      );
+
+  /// The middle of the table, while cards are dragged: one is played, the whole hand claims the rest.
+  Widget _dropZone(GameSnapshot snapshot) => DragTarget<List<CardView>>(
+        key: const ValueKey('drop-zone'),
+        hitTestBehavior: HitTestBehavior.opaque,
+        onAcceptWithDetails: (details) => details.data.length == 1
+            ? _playCard(details.data.single)
+            : _confirmClaim(snapshot),
+        builder: (_, over, __) => DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(
+                color: over.isEmpty ? Colors.white38 : _gold, width: 2),
+            color: over.isEmpty ? Colors.black12 : const Color(0x33E5BD76),
+          ),
+        ),
+      );
+
   Widget _handCardAt(CardView card, double left,
       {required bool playable, required bool dimmed}) {
-    void play() {
-      setState(() => _movedAt = _controller.snapshot!.revision);
-      _controller.play(card);
-    }
-
+    final lifted = _held?.cards.contains(card) ?? false;
+    final by = lifted ? _held!.by : Offset.zero;
     return AnimatedPositioned(
       key: ValueKey('hand-$card'),
-      duration: Duration(milliseconds: _still ? 0 : 250),
+      duration: Duration(milliseconds: _still || lifted ? 0 : 250),
       curve: Curves.easeOut,
-      left: left,
-      top: playable ? 0 : 16,
-      child: Semantics(
-        button: playable,
-        label: playable ? 'Play $card' : '$card',
-        excludeSemantics: true,
-        onTap: playable ? play : null,
-        child: MouseRegion(
-          cursor: playable ? SystemMouseCursors.click : MouseCursor.defer,
-          child: GestureDetector(
-            onTap: playable ? play : null,
-            child: ColorFiltered(
-              colorFilter: ColorFilter.mode(
-                  dimmed ? const Color(0x8C000000) : Colors.transparent,
-                  BlendMode.srcATop),
-              child: DealtCard(
-                key: _handKeys.putIfAbsent(card, GlobalKey.new),
-                card: card,
-                height: _handCard,
-                canvas: _canvasKey,
-                origin: (center: _trickSpot, height: _backCard),
-                delayMs: _handDelays[card],
+      left: left + by.dx,
+      top: _gripSpace + (playable || lifted ? 0 : 16) + by.dy,
+      // The drop zone is found under the card.
+      child: IgnorePointer(
+        ignoring: lifted,
+        child: Semantics(
+          button: playable,
+          label: playable ? 'Play $card' : '$card',
+          excludeSemantics: true,
+          onTap: playable ? () => _playCard(card) : null,
+          child: MouseRegion(
+            cursor: playable ? SystemMouseCursors.click : MouseCursor.defer,
+            child: _draggable(
+              [card],
+              enabled: playable,
+              child: GestureDetector(
+                onTap: playable ? () => _playCard(card) : null,
+                child: ColorFiltered(
+                  colorFilter: ColorFilter.mode(
+                      dimmed ? const Color(0x8C000000) : Colors.transparent,
+                      BlendMode.srcATop),
+                  child: DealtCard(
+                    key: _handKeys.putIfAbsent(card, GlobalKey.new),
+                    card: card,
+                    height: _handCard,
+                    canvas: _canvasKey,
+                    origin: (center: _trickSpot, height: _backCard),
+                    delayMs: _handDelays[card],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  bool _canClaim(GameSnapshot snapshot) =>
+      snapshot.canClaim &&
+      !snapshot.self.suspended &&
+      !_settling &&
+      _movedAt != snapshot.revision;
+
+  /// Drags the whole hand to the middle, to claim every trick that is left.
+  Widget _grip(GameSnapshot snapshot, double width) {
+    final lifted = (_held?.cards.length ?? 0) > 1;
+    final by = lifted ? _held!.by : Offset.zero;
+    return AnimatedPositioned(
+      key: const ValueKey('grip'),
+      duration: Duration(milliseconds: _still || lifted ? 0 : 250),
+      curve: Curves.easeOut,
+      left: by.dx,
+      top: by.dy,
+      width: width,
+      height: 40,
+      child: IgnorePointer(
+        ignoring: lifted,
+        child: Center(
+          child: Semantics(
+            button: true,
+            label: 'The rest is mine',
+            excludeSemantics: true,
+            onTap: () => _confirmClaim(snapshot),
+            child: MouseRegion(
+              cursor: SystemMouseCursors.grab,
+              child: _draggable(
+                snapshot.hand,
+                enabled: true,
+                child: Container(
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xCC0B0F12),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: _gold),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
+                    children: [
+                      Icon(Icons.drag_indicator_rounded,
+                          color: _gold, size: 20),
+                      Text('DRAG · ALL MINE',
+                          style: TextStyle(
+                              color: _gold,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800)),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -1511,9 +1662,7 @@ class _BeloteScreenState extends State<BeloteScreen> {
                       _controller.bid(kind, points: points, suit: suit);
                     },
                   )
-                : snapshot.canClaim && _movedAt != snapshot.revision
-                    ? _claimButton(snapshot, mine)
-                    : null;
+                : null;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -1529,20 +1678,7 @@ class _BeloteScreenState extends State<BeloteScreen> {
     );
   }
 
-  Widget _claimButton(GameSnapshot snapshot, int mine) => TextButton.icon(
-        onPressed: () => _confirmClaim(snapshot),
-        icon: const Icon(Icons.back_hand_rounded, size: 18),
-        label: const Text('THE REST IS MINE',
-            style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.5)),
-        style: TextButton.styleFrom(
-          foregroundColor: _gold,
-          backgroundColor: Colors.black38,
-          side: const BorderSide(color: _gold),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        ),
-      );
-
-  /// A wrong claim costs the whole hand, so it takes a second tap.
+  /// A wrong claim costs the whole hand, so it is asked again.
   Future<void> _confirmClaim(GameSnapshot snapshot) async {
     final contract = snapshot.contract!;
     final penalty =
@@ -1563,9 +1699,13 @@ class _BeloteScreenState extends State<BeloteScreen> {
         ],
       ),
     );
+    if (!mounted) return;
     // The turn may have run out meanwhile.
     final now = _controller.snapshot;
-    if (sure != true || !mounted || now == null || !now.canClaim) return;
+    if (sure != true || now == null || !now.canClaim) {
+      setState(() => _held = null);
+      return;
+    }
     setState(() => _movedAt = now.revision);
     _controller.claim();
   }

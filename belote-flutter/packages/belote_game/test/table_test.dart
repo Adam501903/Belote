@@ -1,5 +1,6 @@
 import 'package:belote_game/src/widgets/bid_picker.dart';
 import 'package:belote_game/src/widgets/table_motion.dart';
+import 'package:flutter/gestures.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -514,25 +515,138 @@ void main() {
     }
   });
 
-  testWidgets('claiming the rest asks first and names the price',
+  testWidgets('a legal card is played by dropping it in the middle',
       (tester) async {
-    await pumpTable(tester, fixture('03-trick'));
-    expect(find.text('THE REST IS MINE'), findsNothing);
-    await tester.pumpWidget(const SizedBox());
+    for (final size in _sizes) {
+      final table = await pumpTable(tester, fixture('03-trick'), size: size);
+      await run(tester, 300);
+      Offset grab(String card) =>
+          tester.getTopLeft(_hand(card)) + const Offset(9, 24);
 
-    final table = await pumpTable(tester, fixture('09-can-claim'));
-    await tester.tap(find.text('THE REST IS MINE'));
-    await run(tester, 400);
-    expect(find.textContaining('they score 160'), findsOneWidget);
-    await tester.tap(find.text('Keep playing'));
+      // Not a legal card.
+      final wrong = await tester.startGesture(grab('A of diamonds'));
+      await wrong.moveBy(const Offset(0, -60));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('drop-zone')), findsNothing);
+      await wrong.up();
+      // On a low screen that scrolled the table.
+      await tester.pumpAndSettle();
+
+      // Let go outside the middle: back in the hand.
+      final home = tester.getTopLeft(_hand('A of hearts'));
+      var drag = await tester.startGesture(grab('A of hearts'));
+      await drag.moveBy(const Offset(0, -30));
+      await tester.pump();
+      final zone = tester.getRect(find.byKey(const ValueKey('drop-zone')));
+      expect(tester.getTopLeft(_hand('A of hearts')).dy, lessThan(home.dy));
+      for (final name in ['bob', 'dave']) {
+        expect(
+            zone.overlaps(tester
+                .getRect(find.byKey(ValueKey('seat-firebase-uid-$name')))),
+            isFalse);
+      }
+      await drag.up();
+      await run(tester, 400);
+      expect(table.moves, isEmpty);
+      expect(tester.getTopLeft(_hand('A of hearts')), home);
+
+      drag = await tester.startGesture(grab('A of hearts'));
+      await drag.moveBy(const Offset(0, -30));
+      await tester.pump();
+      await drag.moveTo(zone.center);
+      await tester.pump();
+      await drag.up();
+      await run(tester, 400);
+      expect(table.moves, ['play A of hearts']);
+      expect(zone.overlaps(tester.getRect(_hand('A of hearts'))), isTrue,
+          reason: 'it waits there for the server');
+
+      // Refused: it comes back and can be tried again.
+      table.errorMessage = 'No';
+      table.show(table.snapshot!);
+      await run(tester, 400);
+      expect(tester.getTopLeft(_hand('A of hearts')), home);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a mouse that slips during a click still plays the card',
+      (tester) async {
+    final table = await pumpTable(tester, fixture('03-trick'));
+    await run(tester, 300);
+    final click = await tester.startGesture(
+        tester.getTopLeft(_hand('A of hearts')) + const Offset(12, 40),
+        kind: PointerDeviceKind.mouse);
+    await click.moveBy(const Offset(4, 2));
+    await click.up();
+    await tester.pump();
+    expect(table.moves, ['play A of hearts']);
+  });
+
+  testWidgets('a turn that ends during a drag puts the card back',
+      (tester) async {
+    final table = await pumpTable(tester, fixture('03-trick'));
+    await run(tester, 300);
+    final drag = await tester.startGesture(
+        tester.getTopLeft(_hand('A of hearts')) + const Offset(12, 40));
+    await drag.moveBy(const Offset(0, -30));
+    await tester.pump();
+    await drag
+        .moveTo(tester.getCenter(find.byKey(const ValueKey('drop-zone'))));
+    await tester.pump();
+    table.show(fixture('03-trick', (json) {
+      json['revision'] = table.snapshot!.revision + 1;
+      (json['self']! as Map)['legalCards'] = <Object>[];
+    }));
+    await tester.pump();
+    await drag.up();
     await run(tester, 400);
     expect(table.moves, isEmpty);
-    await tester.tap(find.text('THE REST IS MINE'));
-    await run(tester, 400);
-    await tester.tap(find.text('Show my cards'));
-    await run(tester, 400);
-    expect(table.moves, ['claim']);
-    expect(find.text('THE REST IS MINE'), findsNothing, reason: 'sent once');
+    expect(find.byKey(const ValueKey('drop-zone')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dropping the whole hand in the middle claims the rest',
+      (tester) async {
+    final grip = find.byKey(const ValueKey('grip'));
+    await pumpTable(tester, fixture('03-trick'));
+    expect(grip, findsNothing);
+    await tester.pumpWidget(const SizedBox());
+
+    for (final size in _sizes) {
+      final table =
+          await pumpTable(tester, fixture('09-can-claim'), size: size);
+      await run(tester, 300);
+      final home = tester.getTopLeft(_hand('A of clubs'));
+      Future<void> dropAll() async {
+        final drag = await tester.startGesture(tester.getCenter(grip));
+        await drag.moveBy(const Offset(0, -20));
+        await tester.pump();
+        await drag
+            .moveTo(tester.getCenter(find.byKey(const ValueKey('drop-zone'))));
+        await tester.pump();
+        for (final card in ['A of spades', '10 of spades', 'A of clubs']) {
+          expect(tester.getTopLeft(_hand(card)).dy, lessThan(home.dy));
+        }
+        await drag.up();
+        await run(tester, 400);
+      }
+
+      await dropAll();
+      expect(find.textContaining('they score 160'), findsOneWidget);
+      await tester.tap(find.text('Keep playing'));
+      await run(tester, 600);
+      expect(table.moves, isEmpty);
+      expect(tester.getTopLeft(_hand('A of clubs')), home);
+      await dropAll();
+      await tester.tap(find.text('Show my cards'));
+      await run(tester, 400);
+      expect(table.moves, ['claim']);
+      expect(grip, findsNothing, reason: 'sent once');
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('a wrong claim is shown, beaten, and then scored',
