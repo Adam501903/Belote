@@ -1,0 +1,22 @@
+# Game server for playing with friends. Development login: anyone who knows a player's ID can play as them.
+services:
+  - type: web
+    name: belote-backend
+    runtime: node
+    plan: free
+    rootDir: belote-backend
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health/live
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: development
+      - key: DEV_AUTH_ENABLED
+        value: "true"
+      - key: INTERNAL_API_SECRET
+        generateValue: true
+      # The page's address, such as https://your-app.vercel.app (no slash at the end).
+      - key: CORS_ORIGIN
+        sync: false

@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "git clone --depth 1 -b 3.50.3 https://github.com/flutter/flutter.git flutter",
+  "buildCommand": "cd belote-flutter/app && ../../flutter/bin/flutter build web --dart-define=BACKEND=\"${BACKEND:?Set BACKEND to the https address of the game server in the Vercel project settings}\"",
+  "outputDirectory": "belote-flutter/app/build/web"
+}
