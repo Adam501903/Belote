@@ -1512,14 +1512,7 @@ class _BeloteScreenState extends State<BeloteScreen> {
         onAcceptWithDetails: (details) => details.data.length == 1
             ? _playCard(details.data.single)
             : _confirmClaim(snapshot),
-        builder: (_, over, __) => DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(28),
-            border: Border.all(
-                color: over.isEmpty ? Colors.white38 : _gold, width: 2),
-            color: over.isEmpty ? Colors.black12 : const Color(0x33E5BD76),
-          ),
-        ),
+        builder: (_, __, ___) => const SizedBox.expand(),
       );
 
   Widget _handCardAt(CardView card, double left,
@@ -1591,7 +1584,7 @@ class _BeloteScreenState extends State<BeloteScreen> {
         child: Center(
           child: Semantics(
             button: true,
-            label: 'The rest is mine',
+            label: 'Efrech, the rest is mine',
             excludeSemantics: true,
             onTap: () => _confirmClaim(snapshot),
             child: MouseRegion(
@@ -1611,12 +1604,11 @@ class _BeloteScreenState extends State<BeloteScreen> {
                     mainAxisSize: MainAxisSize.min,
                     spacing: 6,
                     children: [
-                      Icon(Icons.drag_indicator_rounded,
-                          color: _gold, size: 20),
-                      Text('DRAG · ALL MINE',
+                      Icon(Icons.arrow_upward_rounded, color: _gold, size: 20),
+                      Text('Efrech',
                           style: TextStyle(
                               color: _gold,
-                              fontSize: 12,
+                              fontSize: 16,
                               fontWeight: FontWeight.w800)),
                     ],
                   ),

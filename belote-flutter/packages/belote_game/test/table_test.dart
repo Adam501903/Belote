@@ -618,6 +618,7 @@ void main() {
       final table =
           await pumpTable(tester, fixture('09-can-claim'), size: size);
       await run(tester, 300);
+      expect(find.text('Efrech'), findsOneWidget);
       final home = tester.getTopLeft(_hand('A of clubs'));
       Future<void> dropAll() async {
         final drag = await tester.startGesture(tester.getCenter(grip));
