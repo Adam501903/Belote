@@ -620,28 +620,39 @@ void main() {
       await run(tester, 300);
       expect(find.text('Efrech'), findsOneWidget);
       final home = tester.getTopLeft(_hand('A of clubs'));
+      double label() => tester
+          .widget<AnimatedOpacity>(
+              find.descendant(of: grip, matching: find.byType(AnimatedOpacity)))
+          .opacity;
       Future<void> dropAll() async {
+        expect(label(), 1);
         final drag = await tester.startGesture(tester.getCenter(grip));
         await drag.moveBy(const Offset(0, -20));
         await tester.pump();
+        expect(label(), allOf(greaterThan(0), lessThan(1)));
         await drag
             .moveTo(tester.getCenter(find.byKey(const ValueKey('drop-zone'))));
         await tester.pump();
-        for (final card in ['A of spades', '10 of spades', 'A of clubs']) {
-          expect(tester.getTopLeft(_hand(card)).dy, lessThan(home.dy));
-        }
+        expect(label(), 0, reason: 'gone in the middle');
         await drag.up();
         await run(tester, 400);
+        final question =
+            tester.getRect(find.byKey(const ValueKey('claim-question')));
+        for (final card in ['A of spades', '10 of spades', 'A of clubs']) {
+          expect(tester.getRect(_hand(card)).bottom,
+              lessThanOrEqualTo(question.top));
+        }
       }
 
       await dropAll();
-      expect(find.textContaining('they score 160'), findsOneWidget);
-      await tester.tap(find.text('Keep playing'));
+      expect(find.textContaining('they score 160', findRichText: true),
+          findsOneWidget);
+      await tester.tap(find.text('KEEP PLAYING'));
       await run(tester, 600);
       expect(table.moves, isEmpty);
       expect(tester.getTopLeft(_hand('A of clubs')), home);
       await dropAll();
-      await tester.tap(find.text('Show my cards'));
+      await tester.tap(find.text('EFRECH'));
       await run(tester, 400);
       expect(table.moves, ['claim']);
       expect(grip, findsNothing, reason: 'sent once');

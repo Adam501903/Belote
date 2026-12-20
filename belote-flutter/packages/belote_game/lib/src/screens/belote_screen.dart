@@ -53,6 +53,9 @@ class _BeloteScreenState extends State<BeloteScreen> {
   /// The cards being dragged, one or the whole hand, and how far. Dropped in the middle, they wait there for the server.
   ({List<CardView> cards, Offset by})? _held;
 
+  /// The whole hand lies in the middle and this player is asked whether they are sure.
+  bool _claiming = false;
+
   // Motion. The server sends whole tables, so what moved is worked out from one snapshot to the next.
   final _canvasKey = GlobalKey();
   final Map<CardView, GlobalKey> _handKeys = {};
@@ -90,6 +93,9 @@ class _BeloteScreenState extends State<BeloteScreen> {
   List<Offset> _seatSpots = List.filled(4, Offset.zero);
   List<Offset> _pileSpots = List.filled(4, Offset.zero);
   Offset _trickSpot = Offset.zero;
+
+  /// Where a whole hand is laid down.
+  Offset _claimSpot = Offset.zero;
 
   static const _background = Color(0xFF090B0E);
   static const _red = Color(0xFFD52B3E);
@@ -156,11 +162,11 @@ class _BeloteScreenState extends State<BeloteScreen> {
         _peeking = false;
       }
       _follow(snapshot, before);
-      if (snapshot.revision != before?.revision) _held = null;
+      if (snapshot.revision != before?.revision) _putBack();
     }
     if (_controller.errorMessage != null && _movedAt != null) {
       _movedAt = null;
-      _held = null;
+      _putBack();
     }
     _refresh();
   }
@@ -753,6 +759,7 @@ class _BeloteScreenState extends State<BeloteScreen> {
     final canPeek = _canPeek(snapshot);
     // A whole hand is wider than the space between the side seats on a tall table, so it goes below them.
     final cardsDownTop = tall ? sideY + 96 : _trickSpot.dy - _trickCard / 2;
+    _claimSpot = Offset(center, cardsDownTop + _trickCard / 2);
     final shownTrick =
         _finishedTrick ?? (_peeking && canPeek ? snapshot.lastTrick : null);
     final plays = shownTrick?.plays ?? snapshot.trick;
@@ -813,7 +820,7 @@ class _BeloteScreenState extends State<BeloteScreen> {
             top: _trickSpot.dy - _backCard * 0.8,
             child: CardDeck(height: _backCard * 1.6, shuffles: _shuffles),
           ),
-        if (_held != null && _movedAt != snapshot.revision)
+        if (_held != null && !_claiming && _movedAt != snapshot.revision)
           Positioned.fromRect(
             // Between the side players.
             rect: Rect.fromCenter(
@@ -903,6 +910,13 @@ class _BeloteScreenState extends State<BeloteScreen> {
           height: _handCard + 16 + _gripSpace,
           child: _hand(snapshot, handWidth),
         ),
+        if (_claiming && _canClaim(snapshot))
+          Positioned(
+            left: center - 180,
+            top: _claimSpot.dy + _handCard / 2 + 14,
+            width: 360,
+            child: _claimQuestion(snapshot),
+          ),
         Positioned(
           left: center - 130,
           top: handBottom + 2,
@@ -1465,10 +1479,20 @@ class _BeloteScreenState extends State<BeloteScreen> {
     );
   }
 
+  void _putBack() {
+    _held = null;
+    _claiming = false;
+  }
+
   void _playCard(CardView card) {
     setState(() => _movedAt = _controller.snapshot!.revision);
     _controller.play(card);
   }
+
+  /// How far the held cards are from their place in the hand.
+  Offset get _lift => _claiming
+      ? _claimSpot - (_seatSpots[0] - const Offset(0, 16))
+      : _held!.by;
 
   /// Lets [child] drag [cards]. The cards themselves follow the pointer, so there is no separate picture of them.
   Widget _draggable(List<CardView> cards,
@@ -1511,17 +1535,18 @@ class _BeloteScreenState extends State<BeloteScreen> {
         hitTestBehavior: HitTestBehavior.opaque,
         onAcceptWithDetails: (details) => details.data.length == 1
             ? _playCard(details.data.single)
-            : _confirmClaim(snapshot),
+            : _askClaim(snapshot),
         builder: (_, __, ___) => const SizedBox.expand(),
       );
 
   Widget _handCardAt(CardView card, double left,
       {required bool playable, required bool dimmed}) {
     final lifted = _held?.cards.contains(card) ?? false;
-    final by = lifted ? _held!.by : Offset.zero;
+    final by = lifted ? _lift : Offset.zero;
     return AnimatedPositioned(
       key: ValueKey('hand-$card'),
-      duration: Duration(milliseconds: _still || lifted ? 0 : 250),
+      duration:
+          Duration(milliseconds: _still || (lifted && !_claiming) ? 0 : 250),
       curve: Curves.easeOut,
       left: left + by.dx,
       top: _gripSpace + (playable || lifted ? 0 : 16) + by.dy,
@@ -1570,10 +1595,22 @@ class _BeloteScreenState extends State<BeloteScreen> {
   /// Drags the whole hand to the middle, to claim every trick that is left.
   Widget _grip(GameSnapshot snapshot, double width) {
     final lifted = (_held?.cards.length ?? 0) > 1;
-    final by = lifted ? _held!.by : Offset.zero;
+    // Fades on the way to the middle, and is gone just before it.
+    const goneAt = 60.0;
+    final way = _seatSpots[0] -
+        const Offset(0, _handCard / 2 + _gripSpace - 4) -
+        _trickSpot;
+    final opacity = _claiming
+        ? 0.0
+        : lifted
+            ? (((way + _held!.by).distance - goneAt) / (way.distance - goneAt))
+                .clamp(0.0, 1.0)
+            : 1.0;
+    final by = lifted ? _lift : Offset.zero;
     return AnimatedPositioned(
       key: const ValueKey('grip'),
-      duration: Duration(milliseconds: _still || lifted ? 0 : 250),
+      duration:
+          Duration(milliseconds: _still || (lifted && !_claiming) ? 0 : 250),
       curve: Curves.easeOut,
       left: by.dx,
       top: by.dy,
@@ -1582,35 +1619,41 @@ class _BeloteScreenState extends State<BeloteScreen> {
       child: IgnorePointer(
         ignoring: lifted,
         child: Center(
-          child: Semantics(
-            button: true,
-            label: 'Efrech, the rest is mine',
-            excludeSemantics: true,
-            onTap: () => _confirmClaim(snapshot),
-            child: MouseRegion(
-              cursor: SystemMouseCursors.grab,
-              child: _draggable(
-                snapshot.hand,
-                enabled: true,
-                child: Container(
-                  height: 40,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xCC0B0F12),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: _gold),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 6,
-                    children: [
-                      Icon(Icons.arrow_upward_rounded, color: _gold, size: 20),
-                      Text('Efrech',
-                          style: TextStyle(
-                              color: _gold,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800)),
-                    ],
+          child: AnimatedOpacity(
+            opacity: opacity,
+            duration: Duration(
+                milliseconds: _still || (lifted && !_claiming) ? 0 : 250),
+            child: Semantics(
+              button: true,
+              label: 'Efrech, the rest is mine',
+              excludeSemantics: true,
+              onTap: () => _askClaim(snapshot),
+              child: MouseRegion(
+                cursor: SystemMouseCursors.grab,
+                child: _draggable(
+                  snapshot.hand,
+                  enabled: true,
+                  child: Container(
+                    height: 40,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xCC0B0F12),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: _gold),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 6,
+                      children: [
+                        Icon(Icons.arrow_upward_rounded,
+                            color: _gold, size: 20),
+                        Text('Efrech',
+                            style: TextStyle(
+                                color: _gold,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800)),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1670,36 +1713,71 @@ class _BeloteScreenState extends State<BeloteScreen> {
     );
   }
 
-  /// A wrong claim costs the whole hand, so it is asked again.
-  Future<void> _confirmClaim(GameSnapshot snapshot) async {
+  /// A wrong claim costs the whole hand, so it is asked again, with the cards in the middle.
+  void _askClaim(GameSnapshot snapshot) => setState(() {
+        _held = (cards: snapshot.hand, by: Offset.zero);
+        _claiming = true;
+      });
+
+  Widget _claimQuestion(GameSnapshot snapshot) {
     final contract = snapshot.contract!;
     final penalty =
         (contract.points == capot ? 500 : 160) * contract.multiplier;
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Take all ${snapshot.hand.length} tricks?'),
-        content: Text(
-            'If they can win even one, they score $penalty and you get nothing.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Keep playing')),
-          FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Show my cards')),
-        ],
+    const text = TextStyle(
+        color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: _still ? 1 : 0.6, end: 1),
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutBack,
+      builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
+      child: Container(
+        key: const ValueKey('claim-question'),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xF20B0F12),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: _gold, width: 2),
+          boxShadow: [
+            BoxShadow(color: _gold.withValues(alpha: 0.35), blurRadius: 18)
+          ],
+        ),
+        child: Column(
+          spacing: 8,
+          children: [
+            Text('Take all ${snapshot.hand.length} tricks?',
+                style: const TextStyle(
+                    color: _gold, fontSize: 22, fontWeight: FontWeight.w900)),
+            Text.rich(
+              TextSpan(
+                text: 'If they win even one, they score ',
+                children: [
+                  TextSpan(
+                      text: '$penalty', style: const TextStyle(color: _pink)),
+                  const TextSpan(text: ' and you get nothing.'),
+                ],
+              ),
+              textAlign: TextAlign.center,
+              style: text,
+            ),
+            const SizedBox(height: 2),
+            Row(
+              spacing: 10,
+              children: [
+                Expanded(
+                    child: _wideButton('KEEP PLAYING', () => setState(_putBack),
+                        color: const Color(0xFF273139))),
+                Expanded(
+                  child: _wideButton('EFRECH', () {
+                    setState(() => _movedAt = snapshot.revision);
+                    _controller.claim();
+                  }),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
-    if (!mounted) return;
-    // The turn may have run out meanwhile.
-    final now = _controller.snapshot;
-    if (sure != true || now == null || !now.canClaim) {
-      setState(() => _held = null);
-      return;
-    }
-    setState(() => _movedAt = now.revision);
-    _controller.claim();
   }
 
   Widget _handResult(GameSnapshot snapshot, int mine) {
