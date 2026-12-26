@@ -11,8 +11,8 @@
 ## Bidding
 
 - The player after the dealer speaks first. A bid is an amount and a trump suit: 90 to 180 in tens, then **capot** (all eight tricks, sent as 500). Each bid must be higher than the last one. Only a player holding king and queen of the suit they bid may say 170 or 180, as a hand has 162 points without the belote.
-- **Contre:** either opponent may contre the current bid at any moment until a higher one is made, whoever's turn it is. Every bid is followed by a pause of 2.5 seconds, in which the next player waits, so there is always time for it. A contre closes the bidding. The two takers may then each answer **surcontre** or pass.
-- The bidding ends after three passes, two passes after a contre, or a surcontre. If all four pass, the next dealer deals again.
+- **Contre:** either opponent may contre the current bid at any moment until a higher one is made, whoever's turn it is. Every bid is followed by a pause of 2.5 seconds, in which the next player waits, so there is always time for it. Passing does not give up the right to contre: the third pass is followed by the same pause before play begins. A contre closes the bidding. The two takers may then each answer **surcontre** or pass.
+- The bidding ends after three passes and the pause that follows them, two passes after a contre, or a surcontre. If all four pass, the next dealer deals again.
 - There is no "no trumps" or "all trumps" bid.
 
 ## Play

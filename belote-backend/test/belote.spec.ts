@@ -45,11 +45,17 @@ const bid = (points: number, suit: Suit = 'hearts'): BidInput => ({ kind: 'bid',
 
 const table = (targetScore: 1000 | 2000 = 1000): GameState =>
   createGame({ gameId: 'g', matchId: 1, players: IDS.map((id) => ({ id, name: id.toUpperCase() })), targetScore, practiceMode: true });
+/** Nobody contres: the next turn begins, or play after the third pass. */
+const endPause = (game: GameState) => {
+  if (!game.bidPause) return;
+  refreshDeadline(game, 0);
+  expireTurn(game, game.deadlineMs!);
+};
 /** Each player's bid in turn, after the pause for a contre. */
 const say = (game: GameState, ...bids: BidInput[]) => bids.forEach((each) => {
   game.bidPause = false;
   placeBid(game, IDS[game.turn], each);
-  game.bidPause = false;
+  endPause(game);
 });
 
 /** A game in which `n` took 90 hearts and leads, with these hands. */
@@ -75,7 +81,7 @@ function playRandomly(game: GameState, random: (max: number) => number): void {
     playCard(game, id, legal[random(legal.length)], 5);
     return;
   }
-  game.bidPause = false;
+  if (game.bidPause) return endPause(game);
   const legal = legalBids(game, game.turn)!;
   const roll = random(10);
   if (legal.contre && roll === 0) placeBid(game, id, { kind: 'contre' });
@@ -146,6 +152,30 @@ describe('Deal and bidding', () => {
     placeBid(later, 'e', pass);
     placeBid(later, 'w', { kind: 'contre' });
     assert.equal(later.contract!.multiplier, 2, 'still possible during the next turn');
+  });
+
+  it('lets an opponent who passed still contre, even after the third pass', () => {
+    for (const id of ['e', 'w']) {
+      const game = table();
+      say(game, bid(100), pass, pass);
+      placeBid(game, 'w', pass);
+      assert.deepEqual([game.phase, game.bidPause], ['BIDDING', true]);
+      assert.deepEqual(legalBids(game, IDS.indexOf(id) as Seat), { turn: false, contre: true, surcontre: false }, id);
+      assert.throws(() => placeBid(game, 'n', pass), /BID_PAUSE/);
+      placeBid(game, id, { kind: 'contre' });
+      assert.deepEqual([game.phase, game.contract!.multiplier, game.bidPause], ['BIDDING', 2, false]);
+      say(game, pass, pass);
+      assert.equal(game.phase, 'PLAYING');
+    }
+
+    const quiet = table();
+    say(quiet, bid(100), pass, pass);
+    placeBid(quiet, 'w', pass);
+    refreshDeadline(quiet, 1_000);
+    assert.equal(quiet.deadlineMs, 1_000 + CONTRE_PAUSE_MS);
+    expireTurn(quiet, quiet.deadlineMs!);
+    assert.deepEqual([quiet.phase, quiet.turn, quiet.contract!.multiplier], ['PLAYING', 0, 1]);
+    assert.ok(quiet.players.every((player) => player.suspendedAt === undefined));
   });
 
   it('allows 170 and 180 only to a player holding king and queen of that suit', () => {
@@ -274,8 +304,8 @@ describe('Legal cards', () => {
     for (let deal = 0; deal < 700; deal += 1) {
       const game = createGame({ gameId: 'g', matchId: 1, players: IDS.map((id) => ({ id, name: id })), random });
       placeBid(game, 'n', bid(90));
-      game.bidPause = false;
-      for (const id of ['e', 's', 'w']) placeBid(game, id, pass);
+      endPause(game);
+      say(game, pass, pass, pass);
       while (game.phase === 'PLAYING') {
         const { hand } = game.players[game.turn];
         const legal = codes(legalCards(game, game.turn));
@@ -484,7 +514,7 @@ describe('Bots, away and leaving players', () => {
     resumeGame(game, 'n');
     refreshDeadline(game, 40_500);
     assert.equal(game.deadlineMs, 70_500);
-    placeBid(game, 'n', pass);
+    say(game, pass);
     assert.equal(game.phase, 'PLAYING');
   });
 
@@ -617,8 +647,8 @@ describe('Bots, away and leaving players', () => {
     for (let deal = 0; deal < 400; deal += 1) {
       const game = createGame({ gameId: 'g', matchId: 1, players: IDS.map((id) => ({ id, name: id })), random });
       placeBid(game, 'n', bid(90));
-      game.bidPause = false;
-      for (const id of ['e', 's', 'w']) placeBid(game, id, pass);
+      endPause(game);
+      say(game, pass, pass, pass);
       while (game.phase === 'PLAYING') {
         const legal = legalCards(game, game.turn);
         const choice = game.turn % 2 === deal % 2 ? chooseCard(observe(game)) : legal[random(legal.length)];

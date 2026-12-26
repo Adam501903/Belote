@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import { ExecutionContext } from '@nestjs/common';
 import { InternalAuthGuard } from '../src/auth/internal-auth.guard';
-import { GameState } from '../src/domain/belote';
+import { expireTurn, GameState } from '../src/domain/belote';
 import { GameService } from '../src/game/game.service';
 import { signInternalRequest } from '../src/platform/platform.client';
 import { PlatformSyncService } from '../src/platform/platform-sync.service';
@@ -27,7 +27,7 @@ const players = IDS.map((id) => ({ id, name: id.toUpperCase() }));
 function playToEnd(games: GameService, gameId: string): void {
   for (let step = 0; ; step += 1) {
     const state = (games as unknown as { games: Map<string, GameState> }).games.get(gameId)!;
-    state.bidPause = false;
+    if (state.bidPause) expireTurn(state, state.deadlineMs!);
     const table = games.stateForPlayer(gameId, 'a');
     if (table.phase === 'GAME_OVER') return;
     if (table.phase === 'HAND_COMPLETE') {

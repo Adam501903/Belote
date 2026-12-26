@@ -83,6 +83,8 @@ function build(): Record<string, unknown> {
   placeBid(claimed, ALICE, { kind: 'bid', points: 90, suit: 'hearts' });
   claimed.bidPause = false;
   for (const id of [BOB, CAROL, DAVE]) placeBid(claimed, id, { kind: 'pass' });
+  refreshDeadline(claimed, T);
+  expireTurn(claimed, claimed.deadlineMs!);
   ['AS 10S AC', '7S 7C 8D', '8S 8C 9D', '9S 7H 10D'].forEach((hand, seat) => { claimed.players[seat].hand = parse(hand); });
   Object.assign(claimed, { points: [80, 22], tricks: [4, 1], tricksBySeat: [3, 1, 1, 0], beloteSeat: undefined });
   refreshDeadline(claimed, T);

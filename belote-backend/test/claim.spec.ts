@@ -1,7 +1,7 @@
 import './seed';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { Card, claimRest, createGame, createShuffledDeck, GameState, placeBid, Play, playable, playCard, projectForPlayer, Rank, Seat, Suit, teamOf, winning } from '../src/domain/belote';
+import { Card, claimRest, createGame, createShuffledDeck, expireTurn, GameState, placeBid, Play, playable, playCard, projectForPlayer, Rank, refreshDeadline, Seat, Suit, teamOf, winning } from '../src/domain/belote';
 import { checkClaim } from '../src/domain/claim';
 
 const SUIT: Record<string, Suit> = { S: 'spades', H: 'hearts', C: 'clubs', D: 'diamonds' };
@@ -93,6 +93,8 @@ describe('Claiming the rest', () => {
     placeBid(game, 'n', { kind: 'bid', points, suit: 'hearts' });
     game.bidPause = false;
     for (const id of ['e', 's', 'w']) placeBid(game, id, { kind: 'pass' });
+    refreshDeadline(game, 0);
+    expireTurn(game, game.deadlineMs!);
     hands.forEach((hand, seat) => { game.players[seat].hand = cards(hand); });
     Object.assign(game, { points: [80, 22], tricks: [4, 1], tricksBySeat: [3, 1, 1, 0], beloteSeat: undefined });
     game.contract!.multiplier = multiplier;

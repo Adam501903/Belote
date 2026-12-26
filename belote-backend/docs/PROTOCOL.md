@@ -49,7 +49,7 @@ Commands are acknowledged with `{success: true, actionId, revision}` or `{succes
 
 - `players[4]` in seat order: `{id, name, team: 0|1, cardCount, belote: 0|1|2, ready, bot?, suspended?, left?}`. `belote` is 1 after "belote" and 2 after "rebelote".
 - `bids[]`: this hand's `{seat, kind, points?, suit?}`. `contract?`: `{seat, points, suit, multiplier: 1|2|4}`.
-- `bidPause?`: a bid was just made and can be contred; the next player's turn has not begun. `legalBids.turn` is false for players who may only contre.
+- `bidPause?`: a bid was just made, or three players just passed it, and it can still be contred; the next player's turn, or play, has not begun. `legalBids.turn` is false for players who may only contre.
 - `misdeal?`: `{seat, suit, cards}` while a cancelled deal is shown. Nobody can act, and the next hand follows by itself.
 - `trick[]`: `{seat, card: {suit, rank}}`. `lastTrick?`: `{plays, winner}` with the winner's seat, until the next trick begins. `tricks`, `points` (card points so far this hand) and `scores`: `[team 0, team 1]`. `tricksBySeat`: the tricks each player won.
 - `lastHand?`: `{contract, made, cards, points, tricks, beloteTeam?, score}` (`cards` as collected, `points` as counted for the score), kept until the next hand ends. `history[]` has all of them, oldest first.

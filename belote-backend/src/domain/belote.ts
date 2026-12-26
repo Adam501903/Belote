@@ -97,7 +97,7 @@ export interface GameState {
   contract?: Contract;
   /** Revision of the standing bid, so a contre cannot land on a later one. */
   contractSince?: number;
-  /** A bid was just made: for a moment the opponents may contre it, and the next player waits. */
+  /** A bid was just made, or three passes followed it: for a moment the opponents may contre it, and everyone else waits. */
   bidPause?: boolean;
   beloteSeat?: Seat;
   trick: Play[];
@@ -212,7 +212,7 @@ export const BOT_NEXT_HAND_MS = 6_000;
 const MISDEAL_CARDS = 7;
 /** Time to deal, and then to see why the hand is cancelled. */
 export const MISDEAL_MS = BOT_AFTER_DEAL_MS + 4_000;
-/** How long the next player waits after a bid, so that anyone can contre it. */
+/** How long the table waits after a bid, and again after the third pass, so that either opponent can contre it. */
 export const CONTRE_PAUSE_MS = 2_500;
 /** A last card plays itself, as there is nothing to choose. */
 export const LAST_CARD_MS = 600;
@@ -428,9 +428,9 @@ function bidFrom(state: GameState, seat: Seat, bid: BidInput): void {
     // Only the two partners who took may answer a contre.
     if (passes === 2) startPlay(state);
     else setTurn(state, after(seat, 2));
-  } else if (passes === 3) {
-    startPlay(state);
   } else {
+    // The third pass gives the opponents, who may have passed, a last moment to contre.
+    if (passes === 3) state.bidPause = true;
     setTurn(state, after(seat));
   }
   state.revision += 1;
@@ -712,9 +712,10 @@ export function expireTurn(state: GameState, now: number): void {
     return;
   }
   if (state.bidPause) {
-    // Nobody contred: the next player's turn begins.
+    // Nobody contred: the next player's turn begins, or play does if the bidding is over.
     state.bidPause = false;
-    setTurn(state, state.turn);
+    if (state.bids.at(-1)!.kind === 'pass') startPlay(state);
+    else setTurn(state, state.turn);
     state.revision += 1;
     return;
   }
