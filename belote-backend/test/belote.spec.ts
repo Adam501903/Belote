@@ -148,6 +148,18 @@ describe('Deal and bidding', () => {
     assert.equal(later.contract!.multiplier, 2, 'still possible during the next turn');
   });
 
+  it('takes the contre away from an opponent who passes, until there is a new bid', () => {
+    const game = table();
+    say(game, bid(100), pass);
+    assert.equal(legalBids(game, 1), undefined);
+    assert.throws(() => placeBid(game, 'e', { kind: 'contre' }), /ILLEGAL_BID/);
+    assert.equal(legalBids(game, 3)!.contre, true, 'their partner has not passed');
+    say(game, bid(110));
+    assert.equal(legalBids(game, 1)!.contre, true, 'a new bid');
+    placeBid(game, 'e', { kind: 'contre' });
+    assert.equal(game.contract!.multiplier, 2);
+  });
+
   it('allows 170 and 180 only to a player holding king and queen of that suit', () => {
     const game = table();
     game.players[0].hand = cards('KH QH JH 9H AH 10H AS AC');

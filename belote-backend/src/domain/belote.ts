@@ -378,9 +378,10 @@ export function legalBids(state: GameState, seat: Seat): LegalBids | undefined {
   return { turn: true, ...(minPoints ? { minPoints, beloteSuits } : {}), contre: !ours, surcontre: false };
 }
 
-/** Any opponent may contre the standing bid, whoever's turn it is. */
+/** Any opponent may contre the standing bid, whoever's turn it is, until they pass on it. */
 const canContre = (state: GameState, seat: Seat): boolean =>
-  state.phase === 'BIDDING' && state.contract?.multiplier === 1 && teamOf(state.contract.seat) !== teamOf(seat);
+  state.phase === 'BIDDING' && state.contract?.multiplier === 1 && teamOf(state.contract.seat) !== teamOf(seat)
+  && !state.bids.slice(state.bids.findLastIndex((made) => made.kind === 'bid')).some((made) => made.seat === seat);
 
 export function placeBid(state: GameState, playerId: string, bid: BidInput): void {
   if (bid.kind === 'contre') {
