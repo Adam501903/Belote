@@ -136,7 +136,6 @@ describe('GameService', () => {
         if (bid.kind === 'bid') mock.timers.tick(CONTRE_PAUSE_MS + 100);
       }
       mock.timers.tick(1_100);
-      mock.timers.tick(CONTRE_PAUSE_MS + 100);
       const { phase, contract } = service.stateForPlayer(gameId, 'host');
       assert.ok(phase === 'PLAYING' || contract!.seat === 0, 'a bot answered for them');
       service.resume(gameId, 'host', 'resume_host', 0);
