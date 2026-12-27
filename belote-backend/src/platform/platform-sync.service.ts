@@ -28,16 +28,24 @@ interface DeliveryJob {
   createdAt: number;
 }
 
-export type MatchResult = { userUid: string; result: 'win' | 'lose'; score: number; placement: number; teamId: string };
+export type MatchResult = {
+  userUid: string;
+  result: 'win' | 'lose';
+  score: number;
+  placement: number;
+  teamId: string;
+  exitReason?: 'ABANDON';
+};
 
 /** Partners share their team's result, score and place, except that a player who left always loses. */
 export function matchResults(players: PlatformGameSummary['players']): MatchResult[] {
-  return players.map(({ id, team, won, score }) => ({
+  return players.map(({ id, team, won, left, score }) => ({
     userUid: id,
     result: won ? 'win' : 'lose',
     score,
     placement: won ? 1 : 2,
     teamId: `team-${team + 1}`,
+    ...(left && { exitReason: 'ABANDON' }),
   }));
 }
 
@@ -140,7 +148,7 @@ export class PlatformSyncService implements OnApplicationBootstrap, BeforeApplic
     }
     if (summary.ended && !this.settled.has(gameId)) {
       this.settled.add(gameId);
-      // Practice only: no stats are submitted, so statsAlreadyProcessed must stay false (guide §9).
+      // The platform rates the match from these results, so statsAlreadyProcessed must stay false.
       this.enqueue(summary, 'match-finish', `/matches/${summary.matchId}/finish`, {
         results: matchResults(summary.players),
         statsAlreadyProcessed: false,

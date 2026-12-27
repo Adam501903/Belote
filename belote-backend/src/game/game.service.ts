@@ -72,7 +72,7 @@ export interface PlatformGameSummary {
   gameId: string;
   matchId: number;
   ended: boolean;
-  players: { id: string; team: number; won: boolean; score: number }[];
+  players: { id: string; team: number; won: boolean; left: boolean; score: number }[];
 }
 
 export type GameChangeListener = (gameId: string, left: LeftPlayer[]) => void;
@@ -162,7 +162,7 @@ export class GameService implements BeforeApplicationShutdown {
         const team = teamOf(seat as Seat);
         // Whoever walked out loses, even if the bot in their seat won.
         const won = game.winnerTeam === team && !player.left;
-        return player.bot ? [] : [{ id: player.id, team, won, score: game.scores[team] }];
+        return player.bot ? [] : [{ id: player.id, team, won, left: !!player.left, score: game.scores[team] }];
       }),
     };
   }

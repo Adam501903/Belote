@@ -177,9 +177,10 @@ describe('Platform reporting', () => {
     Object.assign(game, { phase: 'GAME_OVER', winnerTeam: 0 });
     games.leave(data.gameId, 'a');
     await waitFor(() => calls('/game-sessions/end').length === 1, 'session end');
-    const { results } = calls(`/matches/${matchId}/finish`)[0].body as { results: { userUid: string; result: string }[] };
+    const { results } = calls(`/matches/${matchId}/finish`)[0].body as { results: { userUid: string; result: string; exitReason?: string }[] };
     assert.deepEqual(results.map((each) => each.userUid), ['a', 'b', 'c']);
     assert.equal(results[2].result, 'lose', 'walked out of the winning team');
+    assert.deepEqual(results.slice(1).map((each) => each.exitReason), ['ABANDON', 'ABANDON']);
   });
 
   it('never reports development games', async () => {
