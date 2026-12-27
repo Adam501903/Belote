@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../host/table_look.dart';
 import '../models/card_view.dart';
 import '../models/game_snapshot.dart';
 import 'suit_icon.dart';
@@ -85,7 +86,7 @@ class _BidPickerState extends State<BidPicker> {
               if (points != null)
                 _button(
                     _suit == null ? 'PICK A SUIT' : 'BID ${bidLabel(points)}',
-                    _red,
+                    TableLookScope.of(context).action ?? _red,
                     _suit == null
                         ? null
                         : () =>
@@ -109,6 +110,7 @@ class _BidPickerState extends State<BidPicker> {
             foregroundColor: Colors.white,
             disabledBackgroundColor: Colors.black45,
             disabledForegroundColor: Colors.white60,
+            shape: TableLookScope.of(context).buttonShape,
             padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
           ),
           child: FittedBox(
@@ -348,6 +350,8 @@ class _DialPainter extends CustomPainter {
       final legal = this.legal.contains(bidSteps[index]);
       final lit = legal ? (level - index + 1).clamp(0.0, 1.0) : 0.0;
       final color = heat(index);
+      final fill =
+          Color.lerp(Color(legal ? 0xFF16345F : 0xFF0C1B33), color, lit)!;
       if (chosen > 0 && legal) {
         canvas.drawPath(
             ring,
@@ -355,11 +359,7 @@ class _DialPainter extends CustomPainter {
               ..color = color.withValues(alpha: 0.7 * chosen)
               ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9));
       }
-      canvas.drawPath(
-          ring,
-          Paint()
-            ..color = Color.lerp(
-                Color(legal ? 0xFF16345F : 0xFF0C1B33), color, lit)!);
+      canvas.drawPath(ring, Paint()..color = fill);
       if (legal) {
         canvas.drawPath(
             ring,
@@ -377,7 +377,7 @@ class _DialPainter extends CustomPainter {
               ? const Color(0xFF0B1B36)
               : Colors.white;
       if (bidSteps[index] == capot) {
-        _star(canvas, middle, 13, legal && lit <= 0.5 ? color : ink);
+        _coat(canvas, middle, 13, legal && lit <= 0.5 ? color : ink, fill);
         continue;
       }
       final label = TextPainter(
@@ -395,15 +395,46 @@ class _DialPainter extends CustomPainter {
     }
   }
 
-  static void _star(Canvas canvas, Offset center, double radius, Color color) {
-    final path = Path()
-      ..addPolygon([
-        for (var point = 0; point < 10; point++)
-          center +
-              Offset.fromDirection(-math.pi / 2 + point * math.pi / 5,
-                  point.isEven ? radius : radius * 0.45),
-      ], true);
-    canvas.drawPath(path, Paint()..color = color);
+  /// A coat, which is what "capot" sounds like: [cloth], with its seams in the color of the [ground] behind it.
+  static void _coat(
+      Canvas canvas, Offset center, double radius, Color cloth, Color ground) {
+    // The left half from the neck down, mirrored for the right one.
+    const half = [
+      Offset(-0.3, -0.95),
+      Offset(-0.66, -0.74),
+      Offset(-1, 0.38),
+      Offset(-0.68, 0.5),
+      Offset(-0.5, -0.05),
+      Offset(-0.6, 0.98),
+    ];
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.scale(radius);
+    canvas.drawPath(
+        Path()
+          ..addPolygon([
+            const Offset(0, -0.7),
+            ...half,
+            for (final point in half.reversed) Offset(-point.dx, point.dy),
+          ], true),
+        Paint()..color = cloth);
+    final seam = Paint()
+      ..color = ground
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.13;
+    // Lapels meeting at the front, which closes with two buttons.
+    canvas.drawPath(
+        Path()
+          ..moveTo(-0.36, -0.95)
+          ..lineTo(0, -0.1)
+          ..lineTo(0.36, -0.95)
+          ..moveTo(0, -0.1)
+          ..lineTo(0, 1),
+        seam);
+    for (final y in const [0.2, 0.55]) {
+      canvas.drawCircle(Offset(0.22, y), 0.09, Paint()..color = ground);
+    }
+    canvas.restore();
   }
 
   @override

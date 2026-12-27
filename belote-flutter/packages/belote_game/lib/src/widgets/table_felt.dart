@@ -17,6 +17,18 @@ class TableFelt extends CustomPainter {
   static const endBay = 34.0;
   static const sideBay = 14.0;
 
+  /// The space of a player's bay, counted from the bottom in play order.
+  static Rect bay(Rect table, double sideY, int fromSelf) => switch (fromSelf) {
+        0 => Rect.fromLTRB(table.center.dx - _endHalf, table.bottom,
+            table.center.dx + _endHalf, table.bottom + endBay),
+        1 => Rect.fromLTRB(table.right, sideY - _sideHalf,
+            table.right + sideBay, sideY + _sideHalf),
+        2 => Rect.fromLTRB(table.center.dx - _endHalf, table.top - endBay,
+            table.center.dx + _endHalf, table.top),
+        _ => Rect.fromLTRB(table.left - sideBay, sideY - _sideHalf, table.left,
+            sideY + _sideHalf),
+      };
+
   static const _corner = 46.0;
   static const _endHalf = 125.0;
   static const _sideHalf = 60.0;

@@ -6,13 +6,13 @@ The Flutter side is in [`belote-flutter/docs/INTEGRATION.md`](../../belote-flutt
 game:
   slug: belote
   display_name: Belote
-  platform_game_type_id: <assigned-by-maintainer>
+  platform_game_type_id: 9
   rulebook: docs/GAME_RULES.md
   player_counts: [4]
   teams: true   # roster order: players 1 and 3 against players 2 and 4
   score_direction: higher
   rounds_per_match: hands until a team reaches targetScore
-  config_schema: "gameConfig: { targetScore?: 1000 | 2000, turnTimeoutSeconds?: integer 10-300 }; other keys are rejected"
+  config_schema: "gameConfig: { targetScore?: 1000 | 2000, turnTimeoutSeconds?: integer 10-300 }; afkPreset and voteKickEnabled are ignored; other keys are rejected"
   config_defaults: { targetScore: 1000, turnTimeoutSeconds: 30 }
 capabilities: { spectators: false, bots: [one level], practice: true, tournaments: false }
 backend:
@@ -38,7 +38,7 @@ flutter:
   flutter_version: 3.50.3
   package_name: belote_game
   exported_entrypoint: lib/belote_game.dart
-  screen_constructor: BeloteScreen({required launch, required host})
+  screen_constructor: BeloteScreen({required launch, required host, look})  # look: the host's own table, seats, music button and sounds
   standalone_command: cd app && flutter run -d web-server --web-port 8090
   test_command: flutter test (package, app and example_host)
   supported_platforms: [web]
@@ -50,7 +50,8 @@ verification:
   two_client_demo: test/gateway.spec.ts plays a hand with four socket clients, one reconnecting
   embedded_host_demo: belote-flutter/example_host
 known_limitations:
-  - platform bots are recognised only by isBot; the lobby's botDifficulty field is rejected until its levels are agreed
+  - one bot level; botDifficulty normal and hard play the same
+  - the lobby's AFK tolerance is ignored; the turn limit and stand-in bot apply instead
   - no spectators, tournaments, ranked stats or durable recovery
   - a player who leaves is replaced by a bot and cannot return to that match
   - English text only

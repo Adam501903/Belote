@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../audio/table_sounds.dart';
 import '../host/game_host.dart';
+import '../host/table_look.dart';
 import '../models/card_view.dart';
 import '../models/game_launch_config.dart';
 import '../models/game_snapshot.dart';
@@ -22,11 +23,13 @@ class BeloteScreen extends StatefulWidget {
     super.key,
     required this.launch,
     required this.host,
+    this.look = const TableLook(),
     @visibleForTesting this.controller,
   });
 
   final GameLaunchConfig launch;
   final GameHost host;
+  final TableLook look;
 
   /// Tests inject a pre-filled controller so the table can be rendered without a server.
   final GameController? controller;
@@ -181,7 +184,11 @@ class _BeloteScreenState extends State<BeloteScreen> {
   }
 
   void _play(SoundCue cue) {
-    if (_soundOn) _sounds.play(cue);
+    if (widget.look.onSound case final play?) {
+      play(cue);
+    } else if (_soundOn) {
+      _sounds.play(cue);
+    }
   }
 
   // ---------------------------------------------------------------- motion
@@ -296,14 +303,11 @@ class _BeloteScreenState extends State<BeloteScreen> {
   }
 
   void _announce(GameSnapshot next, GameSnapshot before) {
-    if (_soundOn) {
-      final bid = next.handNumber == before.handNumber &&
-          next.bids.length > before.bids.length &&
-          next.bids.last.kind == 'bid';
-      // The chime comes with the arrow, and then the bid is read out.
-      if (bid) _sounds.play(SoundCue.bid);
-      _sounds.say(spokenLines(before, next),
-          after: Duration(milliseconds: bid ? 550 : 0));
+    // The chime comes with the arrow.
+    if (next.handNumber == before.handNumber &&
+        next.bids.length > before.bids.length &&
+        next.bids.last.kind == 'bid') {
+      _play(SoundCue.bid);
     }
     for (final (seat, player) in next.players.indexed) {
       if (player.belote <= before.players[seat].belote) continue;
@@ -451,41 +455,80 @@ class _BeloteScreenState extends State<BeloteScreen> {
   Widget build(BuildContext context) {
     final snapshot = _controller.snapshot;
     final kicked = _controller.kickedReason != null;
+    final over = snapshot != null &&
+            snapshot.phase == 'GAME_OVER' &&
+            !_settling &&
+            !kicked
+        ? snapshot
+        : null;
+    // The host's results have no way to start a rematch.
+    final results = over?.ownerId == null ? widget.look.results : null;
     return Directionality(
       textDirection: TextDirection.ltr,
-      child: Scaffold(
-        backgroundColor: _background,
-        body: DecoratedBox(
-          decoration: const BoxDecoration(
-            gradient: RadialGradient(
-              center: Alignment(0.82, -0.85),
-              radius: 1.3,
-              colors: [Color(0xFF16294A), Color(0xFF0F1A30), Color(0xFF090F1C)],
-              stops: [0, 0.44, 1],
-            ),
-          ),
-          child: SafeArea(
-            child: Stack(
-              children: [
-                Column(
-                  children: [
-                    _header(kicked ? null : snapshot),
-                    Expanded(
-                      child: kicked
-                          ? _message('You left the table.')
-                          : snapshot == null
-                              ? _connectionState()
-                              : _table(snapshot),
+      child: TableLookScope(
+        look: widget.look,
+        child: Scaffold(
+          backgroundColor: _background,
+          body: Stack(
+            children: [
+              Positioned.fill(
+                child: widget.look.background?.call(context) ??
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: Alignment(0.82, -0.85),
+                          radius: 1.3,
+                          colors: [
+                            Color(0xFF16294A),
+                            Color(0xFF0F1A30),
+                            Color(0xFF090F1C)
+                          ],
+                          stops: [0, 0.44, 1],
+                        ),
+                      ),
                     ),
+              ),
+              SafeArea(
+                child: Stack(
+                  children: [
+                    Column(
+                      children: [
+                        _header(kicked ? null : snapshot),
+                        Expanded(
+                          child: kicked
+                              ? _message('You left the table.')
+                              : snapshot == null
+                                  ? _connectionState()
+                                  : _table(snapshot),
+                        ),
+                      ],
+                    ),
+                    if (over != null && results == null)
+                      Positioned.fill(child: _gameOverPopup(over)),
                   ],
                 ),
-                if (snapshot != null &&
-                    snapshot.phase == 'GAME_OVER' &&
-                    !_settling &&
-                    !kicked)
-                  Positioned.fill(child: _gameOverPopup(snapshot)),
-              ],
-            ),
+              ),
+              if (over != null && results != null)
+                Positioned.fill(
+                  child: results(
+                    context,
+                    (
+                      players: [
+                        for (final player in over.players)
+                          (
+                            playerId: player.id,
+                            name: player.name,
+                            bot: player.bot,
+                            team: player.team,
+                          )
+                      ],
+                      scores: over.scores,
+                      winnerTeam: over.winnerTeam!,
+                    ),
+                    _controller.leave,
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -517,16 +560,14 @@ class _BeloteScreenState extends State<BeloteScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                _iconButton(
-                    _soundOn ? 'Mute sounds' : 'Turn sounds on',
-                    _soundOn
-                        ? Icons.volume_up_rounded
-                        : Icons.volume_off_rounded,
-                    _gold,
-                    () => setState(() {
-                          _soundOn = !_soundOn;
-                          if (!_soundOn) _sounds.hush();
-                        })),
+                widget.look.controls?.call(context) ??
+                    _iconButton(
+                        _soundOn ? 'Mute sounds' : 'Turn sounds on',
+                        _soundOn
+                            ? Icons.volume_up_rounded
+                            : Icons.volume_off_rounded,
+                        _gold,
+                        () => setState(() => _soundOn = !_soundOn)),
                 _iconButton('Leave table', Icons.close_rounded,
                     const Color(0xFFADB4BA), () => _confirmLeave(snapshot)),
               ],
@@ -555,7 +596,14 @@ class _BeloteScreenState extends State<BeloteScreen> {
         snapshot.phase != 'GAME_OVER' &&
         _controller.kickedReason == null &&
         _controller.connectionPhase == ConnectionPhase.connected) {
-      final leave = await showDialog<bool>(
+      final leave = await (widget.look.confirmLeave ?? _askLeave)(context);
+      if (!leave || !mounted) return;
+    }
+    await _controller.leave();
+  }
+
+  static Future<bool> _askLeave(BuildContext context) async =>
+      await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('Leave the table?'),
@@ -570,11 +618,8 @@ class _BeloteScreenState extends State<BeloteScreen> {
                 child: const Text('Leave')),
           ],
         ),
-      );
-      if (leave != true || !mounted) return;
-    }
-    await _controller.leave();
-  }
+      ) ??
+      false;
 
   PlayerView? _current(GameSnapshot snapshot) => snapshot.players
       .where((player) => player.id == snapshot.currentPlayerId)
@@ -605,6 +650,11 @@ class _BeloteScreenState extends State<BeloteScreen> {
         total <= 0) {
       return const SizedBox.shrink();
     }
+    final progress = (seconds * 1000 / total).clamp(0.0, 1.0);
+    if (widget.look.clock case final clock?) {
+      return KeyedSubtree(
+          key: const ValueKey('timer'), child: clock(seconds, progress));
+    }
     final color = seconds <= 10 ? const Color(0xFFFF6B76) : _green;
     return Container(
       key: const ValueKey('timer'),
@@ -633,7 +683,7 @@ class _BeloteScreenState extends State<BeloteScreen> {
           SizedBox(
             width: 34,
             child: LinearProgressIndicator(
-              value: (seconds * 1000 / total).clamp(0.0, 1.0),
+              value: progress,
               color: color,
               backgroundColor: Colors.white12,
               borderRadius: BorderRadius.circular(4),
@@ -772,8 +822,25 @@ class _BeloteScreenState extends State<BeloteScreen> {
       clipBehavior: Clip.none,
       children: [
         Positioned.fill(
-          child: CustomPaint(
-              painter: TableFelt(table: table, left: [sideY], right: [sideY])),
+          child: widget.look.table?.call(
+                context,
+                (
+                  body: table,
+                  seats: [
+                    for (final (index, seat) in seats.indexed)
+                      (
+                        playerId: seat.id,
+                        bounds: TableFelt.bay(table, sideY, index)
+                      ),
+                  ],
+                  activePlayerId: _dealing ? null : snapshot.currentPlayerId,
+                  viewerTurn: !_dealing &&
+                      snapshot.currentPlayerId == snapshot.selfPlayerId,
+                ),
+              ) ??
+              CustomPaint(
+                  painter:
+                      TableFelt(table: table, left: [sideY], right: [sideY])),
         ),
         Positioned(
           left: tall ? 36 : 56,
@@ -953,10 +1020,12 @@ class _BeloteScreenState extends State<BeloteScreen> {
 
   /// The game's score. Opens the sheet with every hand.
   Widget _scoreBoard(GameSnapshot snapshot, int mine) {
-    // The result is not given away while the last cards are still on the table.
+    // The result is not given away while the last cards are still on the table. Until a hand is over, lastHand is the
+    // one before it, which already counts.
+    final early = _settling && snapshot.phase != 'PLAYING';
     int score(int team) =>
         snapshot.scores[team] -
-        (_settling ? snapshot.lastHand?.score[team] ?? 0 : 0);
+        (early ? snapshot.lastHand?.score[team] ?? 0 : 0);
     return Tooltip(
       message: snapshot.history.isEmpty ? '' : 'Show every hand',
       child: InkWell(
@@ -1248,19 +1317,37 @@ class _BeloteScreenState extends State<BeloteScreen> {
     );
   }
 
+  Widget? _hostSeat(GameSnapshot snapshot, PlayerView player,
+          {required bool stacked}) =>
+      widget.look.seat?.call(context, (
+        playerId: player.id,
+        name: player.name,
+        cardCount: _dealt[player.id] ?? player.cardCount,
+        active: player.id == snapshot.currentPlayerId && !_dealing,
+        connected: !player.suspended &&
+            !_controller.offlinePlayerIds.contains(player.id),
+        stacked: stacked,
+      ));
+
   Widget _topSeat(GameSnapshot snapshot, PlayerView player) => Column(
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             spacing: 8,
             children: [
-              _avatar(snapshot, player, 42),
-              Flexible(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [_name(player), _noteText(snapshot, player)],
+              if (_hostSeat(snapshot, player, stacked: false)
+                  case final seat?) ...[
+                Flexible(child: seat),
+                _noteText(snapshot, player),
+              ] else ...[
+                _avatar(snapshot, player, 42),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [_name(player), _noteText(snapshot, player)],
+                  ),
                 ),
-              ),
+              ],
               if (_bubble(snapshot, player) case final bubble?) bubble,
             ],
           ),
@@ -1271,9 +1358,13 @@ class _BeloteScreenState extends State<BeloteScreen> {
 
   Widget _sideSeat(GameSnapshot snapshot, PlayerView player) => Column(
         children: [
-          _avatar(snapshot, player, 46),
-          const SizedBox(height: 3),
-          _name(player),
+          if (_hostSeat(snapshot, player, stacked: true) case final seat?)
+            seat
+          else ...[
+            _avatar(snapshot, player, 46),
+            const SizedBox(height: 3),
+            _name(player),
+          ],
           _noteText(snapshot, player),
           const SizedBox(height: 5),
           _backs(player),
@@ -1917,17 +2008,17 @@ class _BeloteScreenState extends State<BeloteScreen> {
     );
   }
 
-  Widget _wideButton(String label, VoidCallback? onPressed,
-          {Color color = _red}) =>
+  Widget _wideButton(String label, VoidCallback? onPressed, {Color? color}) =>
       SizedBox(
         width: 300,
         child: FilledButton(
           onPressed: onPressed,
           style: FilledButton.styleFrom(
-            backgroundColor: color,
+            backgroundColor: color ?? widget.look.action ?? _red,
             foregroundColor: Colors.white,
             disabledBackgroundColor: Colors.black45,
             disabledForegroundColor: Colors.white60,
+            shape: widget.look.buttonShape,
             padding: const EdgeInsets.symmetric(vertical: 14),
           ),
           child: Text(label,

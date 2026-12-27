@@ -390,6 +390,40 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the game score stands still until a hand is over',
+      (tester) async {
+    // A second hand: the first gave 100 to one team and 60 to the other.
+    void second(Map<String, Object?> json) {
+      final hand = fixtureJson('06-hand-complete')['lastHand']! as Map;
+      json['scores'] = [100, 60];
+      json['lastHand'] = {
+        ...hand,
+        'score': [100, 60]
+      };
+    }
+
+    final board = find.byKey(const ValueKey('scores'));
+    void expectScores() {
+      for (final score in ['100', '60']) {
+        expect(find.descendant(of: board, matching: find.text(score)),
+            findsOneWidget);
+      }
+    }
+
+    final table = await pumpTable(tester, fixture('03-trick', second));
+    expectScores();
+    table.show(fixture('04-reconnect-ack', (json) {
+      second(json);
+      (json['self']! as Map)['playerId'] = 'firebase-uid-carol';
+      (json['self']! as Map)['hand'] = <Object>[];
+      (json['self']! as Map)['legalCards'] = <Object>[];
+    }));
+    for (var step = 0; step < 12; step++) {
+      await run(tester, 200);
+      expectScores();
+    }
+  });
+
   testWidgets('cards that are shown do not cover the side players',
       (tester) async {
     for (final size in _sizes) {
