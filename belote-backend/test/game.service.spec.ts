@@ -34,6 +34,19 @@ describe('GameService', () => {
     assert.throws(() => service.initialize({ matchId: 3, players, allowSpectating: true }), ConflictException);
   });
 
+  it('takes the roster and settings as the ElBat7a lobby sends them', () => {
+    const service = new GameService();
+    const [host, ...others] = players;
+    const { gameId } = service.initialize({
+      matchId: 1,
+      players: [host, ...others.map(({ id }, index) => ({ id, name: `Slim(${index ? 'Hard' : 'Normal'})`, botDifficulty: index ? 'hard' as const : 'normal' as const }))],
+      allowSpectating: false,
+      gameConfig: { afkPreset: 'normal', voteKickEnabled: false },
+    }).data;
+    assert.deepEqual(stateOf(service, gameId).players.map(({ name, bot }) => [name, bot]), [['n', false], ['Slim', true], ['Slim', true], ['Slim', true]]);
+    assert.deepEqual(service.platformSummary(gameId)!.players.map(({ id }) => id), ['n'], 'bots get no result');
+  });
+
   it('deduplicates moves, rejects stale ones, and ignores others coming back', () => {
     const service = new GameService();
     const { gameId } = service.initialize({ matchId: 1, players }).data;

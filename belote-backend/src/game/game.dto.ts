@@ -33,6 +33,11 @@ export class InitializePlayerDto {
   @IsOptional()
   @IsBoolean()
   isBot?: boolean;
+
+  /** ElBat7a's mark for a bot. Both levels play the same. */
+  @IsOptional()
+  @IsIn(['normal', 'hard'])
+  botDifficulty?: 'normal' | 'hard';
 }
 
 export class InitializeGameDto {
@@ -160,7 +165,8 @@ export class AbandonDto {
   @Length(1, 128)
   playerId!: string;
 
-  @IsString()
+  /** ElBat7a sends none. */
+  @IsOptional()
   @IsIn(['ABANDON', 'AFK_KICK', 'DISCONNECT'])
-  reason!: string;
+  reason?: string;
 }

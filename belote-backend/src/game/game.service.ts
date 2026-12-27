@@ -105,7 +105,10 @@ export class GameService implements BeforeApplicationShutdown {
     if (this.shuttingDown) throw new ServiceUnavailableException('The game server is shutting down');
     const { turnTimeoutMs, targetScore } = this.parseGameConfig(input.gameConfig ?? {});
     const normalized = {
-      players: input.players.map(({ id, name, isBot }) => ({ id, name, isBot: isBot === true })),
+      players: input.players.map(({ id, name, isBot, botDifficulty }) => (isBot === true || botDifficulty !== undefined
+        // ElBat7a writes the level into the name, and here there is only one.
+        ? { id, name: name.replace(/\s*\((Normal|Hard)\)$/, ''), isBot: true }
+        : { id, name, isBot: false })),
       allowSpectating: input.allowSpectating ?? false,
       practiceMode,
       targetScore,
@@ -547,7 +550,8 @@ export class GameService implements BeforeApplicationShutdown {
   /** ElBat7a may set `targetScore` (1000 or 2000) and `turnTimeoutSeconds` (integer, 10–300); other keys are rejected. */
   private parseGameConfig(config: Record<string, unknown>): { turnTimeoutMs: number; targetScore: TargetScore } {
     const { turnTimeoutSeconds: seconds, targetScore = 1000, ...unknown } = config;
-    const unknownKeys = Object.keys(unknown);
+    // ElBat7a sends its lobby-wide settings to every game; these two have no meaning here.
+    const unknownKeys = Object.keys(unknown).filter((key) => key !== 'afkPreset' && key !== 'voteKickEnabled');
     if (unknownKeys.length > 0) throw new ConflictException(`Unsupported Belote configuration: ${unknownKeys.join(', ')}`);
     if (!TARGET_SCORES.includes(targetScore as TargetScore)) {
       throw new BadRequestException(`targetScore must be ${TARGET_SCORES.join(' or ')}`);

@@ -29,7 +29,8 @@ export class AuthService implements OnModuleInit {
       if (match) return match[1];
     }
     try {
-      const decoded = await getAuth().verifyIdToken(token, true);
+      // The revocation check needs a service account; local development runs without one.
+      const decoded = await getAuth().verifyIdToken(token, process.env.NODE_ENV === 'production');
       if (!decoded.uid) throw new UnauthorizedException('Invalid identity token');
       return decoded.uid;
     } catch {

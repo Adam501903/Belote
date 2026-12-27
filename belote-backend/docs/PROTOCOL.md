@@ -6,9 +6,9 @@ Socket.IO 4 on the default path and namespace, `auth: { token }`. HTTP uses `Aut
 
 | Route | Auth | Purpose |
 |---|---|---|
-| `POST /api/games/initialize` | HMAC | `{matchId, players[4]{id,name,isBot?}, allowSpectating?: false, gameConfig?: {targetScore?: 1000\|2000, turnTimeoutSeconds?: 10–300}}`. Defaults 1000 and 30. Idempotent per match; a different roster, order or config is 409. Returns `{success, data: {gameId, matchId}}` |
+| `POST /api/games/initialize` | HMAC | `{matchId, players[4]{id,name,isBot?,botDifficulty?: normal\|hard}, allowSpectating?: false, gameConfig?: {targetScore?: 1000\|2000, turnTimeoutSeconds?: 10–300}}`. Defaults 1000 and 30. Either bot field makes a bot, and both levels play the same. `gameConfig.afkPreset` and `voteKickEnabled` are accepted and ignored. Idempotent per match; a different roster, order or config is 409. Returns `{success, data: {gameId, matchId}}` |
 | `POST /api/games/:gameId/internal-status` | HMAC | `{}` → `{success, rejoinable, gameEnded}` |
-| `POST /api/games/:gameId/internal-abandon` | HMAC | `{playerId, reason}`: a bot takes that player's seat for good. Repeating it changes nothing |
+| `POST /api/games/:gameId/internal-abandon` | HMAC | `{playerId, reason?}`: a bot takes that player's seat for good. Repeating it changes nothing |
 | `DELETE /api/games/:gameId` | HMAC | `{}`. Idempotent rollback |
 | `POST /api/games/internal/settlements`, `…/settlements/retry` | HMAC | Pending and exhausted platform reports; requeue the exhausted ones |
 | `GET /api/games/:gameId/state` | Player | Own snapshot |
