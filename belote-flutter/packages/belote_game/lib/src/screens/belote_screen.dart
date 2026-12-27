@@ -1942,6 +1942,12 @@ class _BeloteScreenState extends State<BeloteScreen> {
     final weBid = contract.seat % 2 == mine;
     const bidStyle = TextStyle(
         color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900);
+    // The defenders contre, the bidders surcontre: the last to double is the one who won or lost.
+    final (call, won) = switch (contract.multiplier) {
+      4 => ('SURCONTRÉ', hand.made),
+      2 => ('CONTRÉ', !hand.made),
+      _ => (contract.points == capot ? 'CAPOT' : 'BID', hand.made),
+    };
     final defenders = 1 - contract.seat % 2;
     final belote = hand.beloteTeam;
     // Whoever holds it, its 20 goes to the other team if the holders score nothing.
@@ -2012,14 +2018,14 @@ class _BeloteScreenState extends State<BeloteScreen> {
                         if (contract.multiplier > 1)
                           Text('×${contract.multiplier}', style: bidStyle),
                         const SizedBox(width: 4),
-                        Text(hand.made ? 'BID SUCCESSFUL' : 'BID FAILED',
-                            style: bidStyle.copyWith(
-                                color: hand.made ? _green : _pink)),
+                        Text('$call ${won ? 'SUCCESSFUL' : 'FAILED'}',
+                            style:
+                                bidStyle.copyWith(color: won ? _green : _pink)),
                       ],
                     ))),
             const SizedBox(height: 6),
-            // A failed claim gives everything away, whatever the cards.
-            if (snapshot.claim?.good != false) ...[
+            // A failed claim gives everything away and a capot is about tricks, whatever the cards.
+            if (snapshot.claim?.good != false && contract.points != capot) ...[
               tally,
               const SizedBox(height: 6),
             ],

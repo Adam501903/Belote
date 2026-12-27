@@ -531,7 +531,7 @@ void main() {
         // Alice's team bid.
         final bidder = viewer == 'alice' ? 'US' : 'THEM';
         for (final (label, texts) in [
-          ('bid', [bidder, '100', '×2', 'BID SUCCESSFUL']),
+          ('bid', [bidder, '100', '×2', 'CONTRÉ FAILED']),
           ('tally', [viewer == 'alice' ? 'THEM' : 'US', '66', '60']),
           ('US', ['US', ...us]),
           ('THEM', ['THEM', ...them]),
@@ -719,18 +719,38 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the result says whether the bid was reached, after the bid',
+  testWidgets('the result says who won the bid, capot, contré or surcontré',
       (tester) async {
-    for (final (name, bid, outcome) in [
-      ('06-hand-complete', '100', 'BID SUCCESSFUL'),
-      ('13-bid-lost', 'CAPOT', 'BID FAILED'),
+    for (final (points, multiplier, made, outcome) in [
+      (100, 1, true, 'BID SUCCESSFUL'),
+      (100, 1, false, 'BID FAILED'),
+      (100, 2, true, 'CONTRÉ FAILED'),
+      (100, 2, false, 'CONTRÉ SUCCESSFUL'),
+      (100, 4, true, 'SURCONTRÉ SUCCESSFUL'),
+      (100, 4, false, 'SURCONTRÉ FAILED'),
+      (500, 1, true, 'CAPOT SUCCESSFUL'),
+      (500, 1, false, 'CAPOT FAILED'),
+      (500, 2, false, 'CONTRÉ SUCCESSFUL'),
     ]) {
-      await pumpTable(tester, fixture(name));
+      await pumpTable(
+          tester,
+          fixture('06-hand-complete', (json) {
+            final hand = json['lastHand']! as Map;
+            hand['made'] = made;
+            (hand['contract']! as Map)
+              ..['points'] = points
+              ..['multiplier'] = multiplier;
+          }),
+          size: _sizes.first);
       Finder inBid(String text) => find.descendant(
           of: find.byKey(const ValueKey('result-bid')),
           matching: find.text(text));
-      expect(tester.getRect(inBid(bid)).right,
+      expect(tester.getRect(inBid(points == 500 ? 'CAPOT' : '100')).right,
           lessThan(tester.getRect(inBid(outcome)).left));
+      // The defenders' count decides everything but a capot.
+      expect(find.byKey(const ValueKey('result-tally')),
+          points == 500 ? findsNothing : findsOneWidget);
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     }
   });
