@@ -31,6 +31,7 @@ void main() {
         '10-claim-failed',
         '11-contre-pause',
         '12-misdeal',
+        '13-bid-lost',
       ]) {
         await pumpTable(tester, fixture(name), size: size);
         expect(tester.takeException(), isNull, reason: name);
@@ -530,7 +531,7 @@ void main() {
         // Alice's team bid.
         final bidder = viewer == 'alice' ? 'US' : 'THEM';
         for (final (label, texts) in [
-          ('bid', [bidder, '100', '×2']),
+          ('bid', [bidder, '100', '×2', 'BID SUCCESSFUL']),
           ('tally', [viewer == 'alice' ? 'THEM' : 'US', '66', '60']),
           ('US', ['US', ...us]),
           ('THEM', ['THEM', ...them]),
@@ -716,6 +717,22 @@ void main() {
     expect(find.text('+160'), findsOneWidget);
     expect(find.byKey(const ValueKey('losing-trick')), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the result says whether the bid was reached, after the bid',
+      (tester) async {
+    for (final (name, bid, outcome) in [
+      ('06-hand-complete', '100', 'BID SUCCESSFUL'),
+      ('13-bid-lost', 'CAPOT', 'BID FAILED'),
+    ]) {
+      await pumpTable(tester, fixture(name));
+      Finder inBid(String text) => find.descendant(
+          of: find.byKey(const ValueKey('result-bid')),
+          matching: find.text(text));
+      expect(tester.getRect(inBid(bid)).right,
+          lessThan(tester.getRect(inBid(outcome)).left));
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('a good claim takes the cards to the claimer', (tester) async {

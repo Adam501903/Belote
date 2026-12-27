@@ -1981,19 +1981,29 @@ class _BeloteScreenState extends State<BeloteScreen> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          key: const ValueKey('result-bid'),
-          mainAxisSize: MainAxisSize.min,
-          spacing: 6,
-          children: [
-            Text(weBid ? 'US' : 'THEM',
-                style: bidStyle.copyWith(color: weBid ? _green : _pink)),
-            Text(bidLabel(contract.points), style: bidStyle),
-            SuitIcon(contract.suit, size: 20),
-            if (contract.multiplier > 1)
-              Text('×${contract.multiplier}', style: bidStyle),
-          ],
-        ),
+        // Clear of the tricks beside it on a phone.
+        ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 240),
+            child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  key: const ValueKey('result-bid'),
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 6,
+                  children: [
+                    Text(weBid ? 'US' : 'THEM',
+                        style:
+                            bidStyle.copyWith(color: weBid ? _green : _pink)),
+                    Text(bidLabel(contract.points), style: bidStyle),
+                    SuitIcon(contract.suit, size: 20),
+                    if (contract.multiplier > 1)
+                      Text('×${contract.multiplier}', style: bidStyle),
+                    const SizedBox(width: 4),
+                    Text(hand.made ? 'BID SUCCESSFUL' : 'BID FAILED',
+                        style: bidStyle.copyWith(
+                            color: hand.made ? _green : _pink)),
+                  ],
+                ))),
         const SizedBox(height: 6),
         // A failed claim gives everything away, whatever the cards.
         if (snapshot.claim?.good != false) ...[
