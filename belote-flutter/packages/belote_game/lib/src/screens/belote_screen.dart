@@ -1015,8 +1015,18 @@ class _BeloteScreenState extends State<BeloteScreen> {
     );
   }
 
-  static const _small = TextStyle(
-      color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w700);
+  static final _small = TextStyle(
+      color: Colors.white,
+      fontSize: 12,
+      fontWeight: FontWeight.w800,
+      shadows: _outline);
+
+  /// A dark edge around the letters, readable on any table without a box behind them.
+  static final _outline = [
+    for (var i = 0; i < 8; i++)
+      Shadow(offset: Offset.fromDirection(i * math.pi / 4, 1.6)),
+    const Shadow(blurRadius: 6),
+  ];
 
   /// The game's score. Opens the sheet with every hand.
   Widget _scoreBoard(GameSnapshot snapshot, int mine) {
@@ -1040,7 +1050,7 @@ class _BeloteScreenState extends State<BeloteScreen> {
             _scoreLine('US', score(mine), _gold),
             _scoreLine('THEM', score(1 - mine), Colors.white),
             Text('First to ${snapshot.targetScore}',
-                style: _small.copyWith(fontSize: 11, color: Colors.white54)),
+                style: _small.copyWith(fontSize: 11)),
           ],
         ),
       ),
@@ -1062,8 +1072,7 @@ class _BeloteScreenState extends State<BeloteScreen> {
       children: [
         _scoreLine('US', snapshot.points[mine], _gold),
         _scoreLine('THEM', snapshot.points[1 - mine], Colors.white),
-        Text('This hand',
-            style: _small.copyWith(fontSize: 11, color: Colors.white54)),
+        Text('This hand', style: _small.copyWith(fontSize: 11)),
       ],
     );
   }
@@ -1074,9 +1083,7 @@ class _BeloteScreenState extends State<BeloteScreen> {
         textBaseline: TextBaseline.alphabetic,
         children: [
           SizedBox(width: 44, child: Text(label, style: _small)),
-          Text('$score',
-              style: TextStyle(
-                  color: color, fontSize: 20, fontWeight: FontWeight.w800)),
+          Text('$score', style: _small.copyWith(color: color, fontSize: 20)),
         ],
       );
 
@@ -1934,7 +1941,7 @@ class _BeloteScreenState extends State<BeloteScreen> {
     final contract = hand.contract;
     final weBid = contract.seat % 2 == mine;
     const bidStyle = TextStyle(
-        color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800);
+        color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900);
     final defenders = 1 - contract.seat % 2;
     final belote = hand.beloteTeam;
     // Whoever holds it, its 20 goes to the other team if the holders score nothing.
@@ -1944,22 +1951,26 @@ class _BeloteScreenState extends State<BeloteScreen> {
           key: ValueKey('result-$label'),
           mainAxisSize: MainAxisSize.min,
           children: [
-            SizedBox(width: 56, child: Text(label, style: _small)),
+            SizedBox(
+                width: 56,
+                child: Text(label, style: _small.copyWith(fontSize: 14))),
             SizedBox(
               width: 78,
               child: Text('+${hand.score[team]}',
                   style: TextStyle(
-                      color: color, fontSize: 26, fontWeight: FontWeight.w800)),
+                      color: color, fontSize: 26, fontWeight: FontWeight.w900)),
             ),
             // Kept free in the other row, so the columns line up.
             if (belote != null)
               SizedBox(
-                width: 116,
+                width: 130,
                 child: team != beloteTo
                     ? null
                     : Text('${hand.score[team] - 20} + 20 belote',
                         style: _small.copyWith(
-                            color: _gold, fontWeight: FontWeight.w700)),
+                            color: _gold,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w900)),
               ),
           ],
         );
@@ -1972,50 +1983,52 @@ class _BeloteScreenState extends State<BeloteScreen> {
             style:
                 bidStyle.copyWith(fontSize: 15, color: weBid ? _pink : _green)),
         Text('${hand.cards[defenders]}', style: bidStyle),
-        const Icon(Icons.arrow_forward_rounded,
-            color: Colors.white38, size: 18),
+        Icon(Icons.arrow_forward_rounded,
+            color: Colors.white, size: 18, shadows: _outline),
         Text('${hand.points[defenders] - (belote == defenders ? 20 : 0)}',
             style: bidStyle),
       ],
     );
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // Clear of the tricks beside it on a phone.
-        ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 240),
-            child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  key: const ValueKey('result-bid'),
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 6,
-                  children: [
-                    Text(weBid ? 'US' : 'THEM',
-                        style:
-                            bidStyle.copyWith(color: weBid ? _green : _pink)),
-                    Text(bidLabel(contract.points), style: bidStyle),
-                    SuitIcon(contract.suit, size: 20),
-                    if (contract.multiplier > 1)
-                      Text('×${contract.multiplier}', style: bidStyle),
-                    const SizedBox(width: 4),
-                    Text(hand.made ? 'BID SUCCESSFUL' : 'BID FAILED',
-                        style: bidStyle.copyWith(
-                            color: hand.made ? _green : _pink)),
-                  ],
-                ))),
-        const SizedBox(height: 6),
-        // A failed claim gives everything away, whatever the cards.
-        if (snapshot.claim?.good != false) ...[
-          tally,
-          const SizedBox(height: 6),
-        ],
-        row('US', mine, _green),
-        row('THEM', 1 - mine, _pink),
-        if (snapshot.claim case final claim? when !claim.good)
-          _losingTrick(snapshot, claim.counter.last),
-      ],
-    );
+    return DefaultTextStyle.merge(
+        style: TextStyle(shadows: _outline),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Clear of the tricks beside it on a phone.
+            ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 240),
+                child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      key: const ValueKey('result-bid'),
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 6,
+                      children: [
+                        Text(weBid ? 'US' : 'THEM',
+                            style: bidStyle.copyWith(
+                                color: weBid ? _green : _pink)),
+                        Text(bidLabel(contract.points), style: bidStyle),
+                        SuitIcon(contract.suit, size: 20),
+                        if (contract.multiplier > 1)
+                          Text('×${contract.multiplier}', style: bidStyle),
+                        const SizedBox(width: 4),
+                        Text(hand.made ? 'BID SUCCESSFUL' : 'BID FAILED',
+                            style: bidStyle.copyWith(
+                                color: hand.made ? _green : _pink)),
+                      ],
+                    ))),
+            const SizedBox(height: 6),
+            // A failed claim gives everything away, whatever the cards.
+            if (snapshot.claim?.good != false) ...[
+              tally,
+              const SizedBox(height: 6),
+            ],
+            row('US', mine, _green),
+            row('THEM', 1 - mine, _pink),
+            if (snapshot.claim case final claim? when !claim.good)
+              _losingTrick(snapshot, claim.counter.last),
+          ],
+        ));
   }
 
   Widget _wideButton(String label, VoidCallback? onPressed, {Color? color}) =>
