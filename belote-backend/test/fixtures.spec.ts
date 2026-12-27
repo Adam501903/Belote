@@ -97,6 +97,17 @@ function build(): Record<string, unknown> {
   cancelled.misdeal = { seat: 1, suit: 'spades', cards: cancelled.players[1].hand };
   refreshDeadline(cancelled, T);
   fixtures['12-misdeal'] = projectForPlayer(cancelled, ALICE, T);
+  const lost: GameState = createGame({
+    gameId: 'opaque-backend-instance-id', matchId: 126, now: T, practiceMode: true, players: IDS.map((id, seat) => ({ id, name: NAMES[seat] })),
+  });
+  ['JH KH QH AS 10S 7C 8D 9D', '9H 8H KS QS AC 10C 7D JD', 'AH 10H JS 9S KC QC AD 10D', '7H 8S 7S JC 9C 8C KD QD']
+    .forEach((hand, seat) => { lost.players[seat].hand = parse(hand); });
+  placeBid(lost, ALICE, { kind: 'bid', points: 500, suit: 'hearts' });
+  lost.bidPause = false;
+  for (const id of [BOB, CAROL, DAVE]) placeBid(lost, id, { kind: 'pass' });
+  for (const code of ['7C', 'AC', 'QC', '8C']) playCard(lost, IDS[lost.turn], parse(code)[0], T + 9_000);
+  refreshDeadline(lost, T + 9_000);
+  fixtures['13-bid-lost'] = projectForPlayer(lost, ALICE, T + 9_000);
   fixtures['08-error-ack'] = { success: false, code: 'CONFLICT', message: 'You cannot play that card', actionId: 'client-action-0001' };
   return fixtures;
 }

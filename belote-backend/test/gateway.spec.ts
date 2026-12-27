@@ -188,7 +188,8 @@ describe('HTTP and Socket.IO integration', () => {
         await moved(id, 'play-card', { ...self.legalCards[0], actionId: `e2e_card_${step}` });
       }
     }
-    assert.equal(view().lastHand!.tricks[0] + view().lastHand!.tricks[1], 8);
+    // A lost bid ends the hand early.
+    if (view().lastHand!.made) assert.equal(view().lastHand!.tricks[0] + view().lastHand!.tricks[1], 8);
     for (const [index, id] of ids.entries()) await moved(id, 'continue-game', { actionId: `e2e_ready_${index}` });
     assert.equal(view().handNumber, 2);
     // A nearly won game ends within this hand, and everyone is told.

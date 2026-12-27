@@ -52,7 +52,7 @@ Commands are acknowledged with `{success: true, actionId, revision}` or `{succes
 - `bidPause?`: a bid was just made and can be contred; the next player's turn has not begun. `legalBids.turn` is false for players who may only contre.
 - `misdeal?`: `{seat, suit, cards}` while a cancelled deal is shown. Nobody can act, and the next hand follows by itself.
 - `trick[]`: `{seat, card: {suit, rank}}`. `lastTrick?`: `{plays, winner}` with the winner's seat, until the next trick begins. `tricks`, `points` (card points so far this hand) and `scores`: `[team 0, team 1]`. `tricksBySeat`: the tricks each player won.
-- `lastHand?`: `{contract, made, cards, points, tricks, beloteTeam?, score}` (`cards` as collected, `points` as counted for the score), kept until the next hand ends. `history[]` has all of them, oldest first.
+- `lastHand?`: `{contract, made, cards, points, tricks, beloteTeam?, score}` (`cards` as collected, `points` as counted for the score), kept until the next hand ends. A lost bid ends the hand at once, so `tricks` may add up to less than 8, and the players still hold cards. `history[]` has all of them, oldest first.
 - `claim?`: `{seat, good, cards, counter}` once a claim ended the hand, until the next deal. `counter` is empty for a good claim; otherwise it is how the opponents beat it, as `{plays, winner}` tricks ending with the one they take.
 - `winnerTeam?`, and `ownerId?` for lobby games.
 - `self` (`beloteSuits` are the suits in which 170 and 180 may be bid): `{playerId, hand, legalCards, canClaim, legalBids?: {turn, minPoints?, beloteSuits?, contre, surcontre}}`.

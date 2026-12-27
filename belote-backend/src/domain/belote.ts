@@ -492,6 +492,7 @@ function playFrom(state: GameState, seat: Seat, card: Card, now: number): void {
     state.lastTrick = { plays: state.trick, winner };
     state.trick = [];
     if (state.players.every((each) => each.hand.length === 0)) finishHand(state, winner, now);
+    else if (bidLost(state)) settle(state, scoreSoFar(state), now);
     else setTurn(state, winner);
   }
   state.revision += 1;
@@ -594,13 +595,20 @@ function failedClaim(state: GameState, winners: Team): HandResult {
 
 function finishHand(state: GameState, lastWinner: Seat, now: number): void {
   state.points[teamOf(lastWinner)] += LAST_TRICK;
-  const result = scoreHand(
-    state.contract!,
-    state.points,
-    state.tricks,
-    state.beloteSeat === undefined ? undefined : teamOf(state.beloteSeat),
-  );
-  settle(state, result, now);
+  settle(state, scoreSoFar(state), now);
+}
+
+const scoreSoFar = (state: GameState): HandResult => scoreHand(
+  state.contract!,
+  state.points,
+  state.tricks,
+  state.beloteSeat === undefined ? undefined : teamOf(state.beloteSeat),
+);
+
+/** Whether the takers can no longer reach their bid. The defenders' points only go up, so a bid lost now stays lost. */
+function bidLost(state: GameState): boolean {
+  const { points, seat } = state.contract!;
+  return points === CAPOT ? state.tricks[other(teamOf(seat))] > 0 : !scoreSoFar(state).made;
 }
 
 function settle(state: GameState, result: HandResult, now: number): void {

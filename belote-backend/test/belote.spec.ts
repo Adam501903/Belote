@@ -288,6 +288,8 @@ describe('Legal cards', () => {
       placeBid(game, 'n', bid(90));
       game.bidPause = false;
       for (const id of ['e', 's', 'w']) placeBid(game, id, pass);
+      // A bid that cannot be lost, so that every hand is played to its last card.
+      Object.assign(game.contract!, { points: 0 });
       while (game.phase === 'PLAYING') {
         const { hand } = game.players[game.turn];
         const legal = codes(legalCards(game, game.turn));
@@ -384,6 +386,26 @@ describe('Scoring', () => {
     }
   });
 
+  it('ends a hand as soon as the bid is lost, with the contre and the belote', () => {
+    // East takes the next trick, worth 11, with two cards left in every hand.
+    const trick = (contract: BidInput, defenders: number, multiplier: 1 | 2 | 4 = 1, beloteSeat?: 0 | 1) => {
+      const game = playing(['7S 7C', 'AS 8C', '8S 9C', '9S 7D']);
+      Object.assign(game.contract!, contract, { multiplier });
+      Object.assign(game, { points: [0, defenders], tricks: [6, 0], beloteSeat });
+      for (const code of ['7S', 'AS', '8S', '9S']) playCard(game, IDS[game.turn], cards(code)[0]);
+      return game.phase === 'PLAYING' ? 'goes on' : game.lastHand!.score;
+    };
+    for (const [multiplier, plain, capot] of [[1, 160, 500], [2, 320, 1000], [4, 640, 2000]] as const) {
+      assert.deepEqual(trick(bid(CAPOT), 0, multiplier), [0, capot], 'one trick is enough against capot');
+      assert.deepEqual(trick(bid(CAPOT), 0, multiplier, 0), [0, capot + 20]);
+      assert.deepEqual(trick(bid(100), 57, multiplier), [0, plain], '68 counts as 70: only 90 are left');
+      assert.deepEqual(trick(bid(100), 77, multiplier, 0), [0, plain + 20], 'with their belote the takers can lose 20 more');
+      assert.deepEqual(trick(bid(100), 57, multiplier, 1), [0, plain + 20], 'the belote of the others does not help them');
+    }
+    assert.equal(trick(bid(100), 56), 'goes on', '67 counts as 60: exactly 100 are left');
+    assert.equal(trick(bid(100), 76, 1, 0), 'goes on', '87 counts as 80: 80 and the belote are exactly 100');
+  });
+
   it('announces belote then rebelote only for a player holding both', () => {
     const game = playing(['KH QH AS 7S 8S 9S JS QS', 'JH 9H 7C 8C 9C JC QC KC', 'AH 10H 7D 8D 9D JD QD KD', '7H 8H AC 10C AD 10D 10S KS']);
     assert.equal(game.beloteSeat, 0);
@@ -407,6 +429,7 @@ describe('Scoring', () => {
 
 describe('Whole games', () => {
   it('plays random games to the target without ever getting stuck or losing a point', () => {
+    let early = 0;
     let seed = 42;
     const random = (max: number) => {
       seed = (seed * 1103515245 + 12345) % 2147483648;
@@ -435,19 +458,29 @@ describe('Whole games', () => {
             assert.equal(score[0] + score[1], hand, 'a made contract is worth 160, or 180 with the belote');
           }
           assert.deepEqual([game.tricksBySeat[0] + game.tricksBySeat[2], game.tricksBySeat[1] + game.tricksBySeat[3]], tricks);
-          assert.equal(tricks[0] + tricks[1], 8);
+          const left = game.players[0].hand.length;
+          assert.equal(tricks[0] + tricks[1], 8 - left);
+          if (left > 0) early += 1;
+          assert.equal(left > 0 && game.lastHand.made, false, 'only a lost bid ends a hand early');
           assert.equal(game.history.at(-1), game.lastHand);
           for (const team of [0, 1]) assert.equal(game.history.reduce((sum, hand) => sum + hand.score[team], 0), game.scores[team]);
           if (!game.lastHand.made) assert.equal(Math.min(...score), 0, 'a failed contract scores for one team only');
           assert.deepEqual(game.scores, [before[0] + score[0], before[1] + score[1]]);
         }
         const held = game.players.reduce((sum, player) => sum + player.hand.length, 0);
-        if (game.phase === 'PLAYING') assert.equal(held + game.trick.length + 4 * (game.tricks[0] + game.tricks[1]), 32);
+        if (game.phase === 'PLAYING') {
+          assert.equal(held + game.trick.length + 4 * (game.tricks[0] + game.tricks[1]), 32);
+          const { seat, points } = game.contract!;
+          const defenders = 1 - (seat % 2);
+          if (points === CAPOT) assert.equal(game.tricks[defenders], 0, 'a lost capot is over');
+          else assert.ok(rounded(game.points[defenders]) <= (game.beloteSeat !== undefined && game.beloteSeat % 2 === seat % 2 ? 180 : 160) - points, 'a lost bid is over');
+        }
       }
       assert.ok(game.scores[game.winnerTeam!] >= target);
       assert.ok(game.scores[1 - game.winnerTeam!] <= game.scores[game.winnerTeam!]);
       assert.throws(() => playCard(game, 'n', cards('7H')[0]), /GAME_OVER/);
     }
+    assert.ok(early > 50, `${early} hands ended early`);
   });
 
   it('shows a player only their own cards', () => {

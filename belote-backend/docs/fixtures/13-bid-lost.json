@@ -1,0 +1,214 @@
+{
+  "protocolVersion": 1,
+  "gameId": "opaque-backend-instance-id",
+  "matchId": 126,
+  "practiceMode": true,
+  "targetScore": 1000,
+  "revision": 8,
+  "phase": "HAND_COMPLETE",
+  "serverTimeMs": 1797120009000,
+  "turnDeadlineMs": 1797120039000,
+  "handNumber": 1,
+  "dealerId": "firebase-uid-dave",
+  "players": [
+    {
+      "id": "firebase-uid-alice",
+      "name": "Alice",
+      "team": 0,
+      "cardCount": 7,
+      "belote": 0,
+      "ready": false
+    },
+    {
+      "id": "firebase-uid-bob",
+      "name": "Bob",
+      "team": 1,
+      "cardCount": 7,
+      "belote": 0,
+      "ready": false
+    },
+    {
+      "id": "firebase-uid-carol",
+      "name": "Carol",
+      "team": 0,
+      "cardCount": 7,
+      "belote": 0,
+      "ready": false
+    },
+    {
+      "id": "firebase-uid-dave",
+      "name": "Dave",
+      "team": 1,
+      "cardCount": 7,
+      "belote": 0,
+      "ready": false
+    }
+  ],
+  "bids": [
+    {
+      "seat": 0,
+      "kind": "bid",
+      "points": 500,
+      "suit": "hearts"
+    },
+    {
+      "seat": 1,
+      "kind": "pass"
+    },
+    {
+      "seat": 2,
+      "kind": "pass"
+    },
+    {
+      "seat": 3,
+      "kind": "pass"
+    }
+  ],
+  "contract": {
+    "seat": 0,
+    "points": 500,
+    "suit": "hearts",
+    "multiplier": 1
+  },
+  "trick": [],
+  "lastTrick": {
+    "plays": [
+      {
+        "seat": 0,
+        "card": {
+          "suit": "clubs",
+          "rank": "7"
+        }
+      },
+      {
+        "seat": 1,
+        "card": {
+          "suit": "clubs",
+          "rank": "A"
+        }
+      },
+      {
+        "seat": 2,
+        "card": {
+          "suit": "clubs",
+          "rank": "Q"
+        }
+      },
+      {
+        "seat": 3,
+        "card": {
+          "suit": "clubs",
+          "rank": "8"
+        }
+      }
+    ],
+    "winner": 1
+  },
+  "tricks": [
+    0,
+    1
+  ],
+  "tricksBySeat": [
+    0,
+    1,
+    0,
+    0
+  ],
+  "points": [
+    0,
+    14
+  ],
+  "scores": [
+    0,
+    520
+  ],
+  "lastHand": {
+    "contract": {
+      "seat": 0,
+      "points": 500,
+      "suit": "hearts",
+      "multiplier": 1
+    },
+    "made": false,
+    "cards": [
+      0,
+      14
+    ],
+    "points": [
+      170,
+      10
+    ],
+    "tricks": [
+      0,
+      1
+    ],
+    "beloteTeam": 0,
+    "score": [
+      0,
+      520
+    ]
+  },
+  "history": [
+    {
+      "contract": {
+        "seat": 0,
+        "points": 500,
+        "suit": "hearts",
+        "multiplier": 1
+      },
+      "made": false,
+      "cards": [
+        0,
+        14
+      ],
+      "points": [
+        170,
+        10
+      ],
+      "tricks": [
+        0,
+        1
+      ],
+      "beloteTeam": 0,
+      "score": [
+        0,
+        520
+      ]
+    }
+  ],
+  "self": {
+    "playerId": "firebase-uid-alice",
+    "hand": [
+      {
+        "rank": "J",
+        "suit": "hearts"
+      },
+      {
+        "rank": "K",
+        "suit": "hearts"
+      },
+      {
+        "rank": "Q",
+        "suit": "hearts"
+      },
+      {
+        "rank": "A",
+        "suit": "spades"
+      },
+      {
+        "rank": "10",
+        "suit": "spades"
+      },
+      {
+        "rank": "8",
+        "suit": "diamonds"
+      },
+      {
+        "rank": "9",
+        "suit": "diamonds"
+      }
+    ],
+    "legalCards": [],
+    "canClaim": false
+  }
+}

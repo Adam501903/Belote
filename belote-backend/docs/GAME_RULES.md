@@ -29,6 +29,14 @@ The player after the dealer leads. In order:
 
 A player's last card is played by the server after a moment, as there is nothing to choose.
 
+## Ending a lost hand early
+
+As soon as a trick makes the bid impossible, the hand is over and the defenders score as for any failed bid, with the contre and the belote. The cards left are not played.
+
+- **Capot:** the defenders took a trick.
+- **Any other bid:** the defenders' rounded points are more than 160 minus the bid, or more than 180 minus the bid if the takers hold the belote. At exactly that number the takers still have their bid, so play goes on.
+- The last trick's 10 does not count before it is won, and the 250 for all eight tricks is only for hands played to the end.
+
 ## Claiming the rest
 
 A player about to lead, with at least two cards, may put them all down at once and claim every remaining trick.
@@ -46,7 +54,7 @@ A player about to lead, with at least two cards, may put them all down at once a
 | Takers reach their bid | Defenders get their card points, rounded; takers get 160 minus that |
 | Takers fall short | Defenders get 160, takers nothing |
 | Capot bid and made | Takers get 500 |
-| Capot bid and failed | Defenders get 500 |
+| Capot bid and failed | Defenders get 500, at their first trick |
 | All eight tricks without bidding capot (not contred) | 250 instead of the bid (takers) or the 160 (defenders) |
 | Belote, contract made (not contred) | 20 to the team that holds it, even the defenders |
 | Belote, contract failed | 20 to the defenders, whoever holds it |
