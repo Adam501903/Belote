@@ -1,4 +1,4 @@
-import './seed';
+import { skipRoll } from './seed';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { AddressInfo } from 'node:net';
@@ -43,11 +43,12 @@ describe('HTTP and Socket.IO integration', () => {
     return fetch(`${origin}/api/games${path}`, { method: 'POST', headers, body: payload });
   };
   let matchId = 5000;
-  const initialize = async (prefix: string, gameConfig = {}) => {
+  const initialize = async (prefix: string, gameConfig = {}, rolled = true) => {
     const ids = [1, 2, 3, 4].map((seat) => `${prefix}-${seat}`);
     const response = await signed('/initialize', { matchId: ++matchId, players: ids.map((id) => ({ id, name: id })), gameConfig });
     assert.equal(response.status, 201);
     const { data } = await response.json() as { data: { gameId: string } };
+    if (rolled) skipRoll(app.get(GameService), data.gameId);
     return { ids, gameId: data.gameId };
   };
   const connect = async (id: string) => {
@@ -107,6 +108,17 @@ describe('HTTP and Socket.IO integration', () => {
     assert.equal((await ack(owner, 'play-card', { suit: 'hearts', rank: '7', actionId: 'early_0001', expectedRevision: 0 })).code, 'CONFLICT');
     assert.equal((await ack(owner, 'place-bid', { kind: 'bid', points: 85, suit: 'hearts', actionId: 'odd_bid_01', expectedRevision: 0 })).code, 'CONFLICT');
     assert.equal((await ack(owner, 'place-bid', { kind: 'pass', actionId: 'ok_pass_01', expectedRevision: 0 })).success, true);
+  });
+
+  it('takes a roll of the opening dice', async () => {
+    const { ids, gameId } = await initialize('dice', {}, false);
+    const socket = await connect(ids[2]);
+    const joined = await socket.emitWithAck('join-game', { gameId, playerId: ids[2] }) as GameView;
+    assert.deepEqual([joined.phase, joined.openingRoll!.seats], ['ROLLING', [0, 1, 2, 3]]);
+    const told = once(socket, 'game-state-sync') as Promise<[GameView]>;
+    assert.equal((await ack(socket, 'roll-dice', { actionId: 'dice_roll_1', expectedRevision: 0 })).success, true);
+    assert.equal((await told)[0].openingRoll!.rolls[0].seat, 2);
+    assert.equal((await ack(socket, 'roll-dice', { actionId: 'dice_roll_2', expectedRevision: 0 })).code, 'CONFLICT');
   });
 
   it('rate-limits a socket that floods commands', async () => {

@@ -110,6 +110,10 @@ class GameSocketClient {
     });
   }
 
+  void roll(int revision) {
+    _emitControl('roll-dice', revision);
+  }
+
   void bid(String kind, int revision, {int? points, String? suit}) {
     _emitWithAck('place-bid', {
       'kind': kind,

@@ -47,6 +47,66 @@ class PlayerView {
       );
 }
 
+/// Before the first deal everyone rolls a die. The highest deals; those tied for it roll again.
+class OpeningRollView {
+  const OpeningRollView({
+    required this.round,
+    required this.seats,
+    required this.rolls,
+    required this.endsAtMs,
+  });
+
+  final int round;
+
+  /// Who rolls in this round.
+  final List<int> seats;
+
+  /// Every roll so far, of all rounds.
+  final List<RollView> rolls;
+
+  /// Server epoch ms when the dice are rolled for whoever has not.
+  final int endsAtMs;
+
+  /// The seats still to roll in this round.
+  List<int> get waiting => [
+        for (final seat in seats)
+          if (!rolls.any((roll) => roll.seat == seat && roll.round == round))
+            seat,
+      ];
+
+  /// Whoever rolled highest in this round so far: more than one is a tie.
+  List<int> get highest {
+    final latest = rolls.where((roll) => roll.round == round);
+    return [
+      for (final roll in latest)
+        if (latest.every((other) => other.value <= roll.value)) roll.seat,
+    ];
+  }
+
+  factory OpeningRollView.fromJson(Map<String, Object?> json) =>
+      OpeningRollView(
+        round: _int(json['round']),
+        seats: (json['seats']! as List).cast<int>(),
+        rolls: _list(json['rolls'], RollView.fromJson),
+        endsAtMs: _int(json['endsAtMs']),
+      );
+}
+
+class RollView {
+  const RollView(
+      {required this.seat, required this.value, required this.round});
+
+  final int seat;
+  final int value;
+  final int round;
+
+  factory RollView.fromJson(Map<String, Object?> json) => RollView(
+        seat: _int(json['seat']),
+        value: _int(json['value']),
+        round: _int(json['round']),
+      );
+}
+
 class BidView {
   const BidView(
       {required this.seat, required this.kind, this.points, this.suit});
@@ -244,6 +304,7 @@ class GameSnapshot {
     required this.selfPlayerId,
     required this.hand,
     required this.legalCards,
+    this.openingRoll,
     this.currentPlayerId,
     this.turnDeadlineMs,
     this.contract,
@@ -264,7 +325,7 @@ class GameSnapshot {
   final int targetScore;
   final int revision;
 
-  /// 'BIDDING', 'PLAYING', 'HAND_COMPLETE' or 'GAME_OVER'.
+  /// 'ROLLING', 'BIDDING', 'PLAYING', 'HAND_COMPLETE' or 'GAME_OVER'.
   final String phase;
   final int serverTimeMs;
   final int handNumber;
@@ -288,6 +349,9 @@ class GameSnapshot {
   final List<CardView> hand;
   final List<CardView> legalCards;
   final String? currentPlayerId;
+
+  /// The dice that decide the first dealer, while the phase is 'ROLLING'. No cards are dealt yet.
+  final OpeningRollView? openingRoll;
 
   /// Server epoch ms when whoever the table waits for is marked away.
   final int? turnDeadlineMs;
@@ -319,14 +383,22 @@ class GameSnapshot {
 
   int get selfSeat => players.indexWhere((player) => player.id == selfPlayerId);
   PlayerView get self => players[selfSeat];
+  bool get canRoll => openingRoll?.waiting.contains(selfSeat) ?? false;
 
   factory GameSnapshot.fromJson(Map<String, Object?> json) {
     if (json['protocolVersion'] != 1) {
       throw const FormatException(
           'This game server uses an incompatible protocol');
     }
-    const phases = {'BIDDING', 'PLAYING', 'HAND_COMPLETE', 'GAME_OVER'};
-    if (!phases.contains(json['phase'])) {
+    const phases = {
+      'ROLLING',
+      'BIDDING',
+      'PLAYING',
+      'HAND_COMPLETE',
+      'GAME_OVER'
+    };
+    if (!phases.contains(json['phase']) ||
+        (json['phase'] == 'ROLLING') != (json['openingRoll'] != null)) {
       throw const FormatException('Snapshot phase is invalid');
     }
     final self = _object(json['self']);
@@ -356,6 +428,9 @@ class GameSnapshot {
       selfPlayerId: selfId,
       hand: _list(self['hand'], CardView.fromJson),
       legalCards: _list(self['legalCards'], CardView.fromJson),
+      openingRoll: json['openingRoll'] == null
+          ? null
+          : OpeningRollView.fromJson(_object(json['openingRoll'])),
       currentPlayerId: json['currentPlayerId'] as String?,
       turnDeadlineMs:
           json['turnDeadlineMs'] == null ? null : _int(json['turnDeadlineMs']),

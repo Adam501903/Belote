@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../audio/table_sounds.dart';
+import '../models/game_snapshot.dart';
 
 /// Where the table is on its canvas. Seats count from the viewer, in play order: bottom, right, top, left.
 typedef TableSpace = ({
@@ -28,10 +29,25 @@ typedef ResultView = ({
   int winnerTeam,
 });
 
+typedef TableFrame = ({
+  GameSnapshot snapshot,
+
+  /// The game's score per team. Unlike the snapshot's, it waits until the last cards have left the table.
+  List<int> scores,
+
+  /// Players whose connection dropped.
+  Set<String> offlinePlayerIds,
+
+  /// Asks before leaving the table.
+  VoidCallback onLeave,
+});
+
 /// The host's own components, in place of this package's. Anything left out keeps the package's look.
 class TableLook {
   const TableLook({
     this.background,
+    this.frame,
+    this.openingRoll,
     this.table,
     this.seat,
     this.clock,
@@ -44,6 +60,16 @@ class TableLook {
   });
 
   final WidgetBuilder? background;
+
+  /// Goes around the whole table, for the host's side panels and buttons. The table then has no leave button, and shows
+  /// the game's score only if asked to.
+  final Widget Function(BuildContext context, TableFrame frame,
+      Widget Function({required bool showScore}) table)? frame;
+
+  /// Covers the table while the players roll for the first deal. Without it the server rolls for this player.
+  final Widget Function(
+          BuildContext context, GameSnapshot snapshot, VoidCallback onRoll)?
+      openingRoll;
   final Widget Function(BuildContext context, TableSpace space)? table;
 
   /// Another player: picture, name and card count.

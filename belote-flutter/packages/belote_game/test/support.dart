@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:belote_game/belote_game.dart';
 import 'package:belote_game/src/models/card_view.dart';
-import 'package:belote_game/src/models/game_snapshot.dart';
 import 'package:belote_game/src/state/game_controller.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -49,6 +48,9 @@ class FakeTable extends GameController {
     snapshot = next;
     notifyListeners();
   }
+
+  @override
+  void roll() => moves.add('roll');
 
   @override
   void bid(String kind, {int? points, String? suit}) =>

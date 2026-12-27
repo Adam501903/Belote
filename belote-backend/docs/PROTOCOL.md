@@ -23,6 +23,7 @@ Internal HMAC headers: `x-internal-timestamp` (Unix ms) and `x-internal-signatur
 | Direction | Event | Payload |
 |---|---|---|
 | → | `join-game`, `reconnect-game` | `{gameId, playerId}`. Ack: the snapshot plus `offlinePlayerIds` |
+| → | `roll-dice` | `{actionId, expectedRevision}`: rolls for the first deal, once per round, for the seats in `openingRoll.seats` |
 | → | `place-bid` | `{kind: "pass"\|"bid"\|"contre"\|"surcontre", points?, suit?, actionId, expectedRevision}`. `points` and `suit` only for a bid; capot is 500 |
 | → | `play-card` | `{suit, rank, actionId, expectedRevision}` |
 | → | `claim-rest` | `{actionId, expectedRevision}`: put all cards down for every remaining trick. Only when `self.canClaim` |
@@ -39,7 +40,7 @@ Internal HMAC headers: `x-internal-timestamp` (Unix ms) and `x-internal-signatur
 
 Commands are acknowledged with `{success: true, actionId, revision}` or `{success: false, code, message, actionId?}`. Codes: `INVALID_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `STALE_REVISION`, `RATE_LIMITED`, `UNAVAILABLE`, `INTERNAL`.
 
-**Retries:** resending the same `actionId` returns the recorded answer; reusing it with other content is 409. **Concurrency:** a bid or card must carry a revision from its own turn, so a move sent before the turn changed is `STALE_REVISION`, as is a contre sent before the bid it would hit, while others going away or resuming does not invalidate it. Continue and resume ignore the revision.
+**Retries:** resending the same `actionId` returns the recorded answer; reusing it with other content is 409. **Concurrency:** a roll, bid or card must carry a revision from its own turn, so a move sent before the turn changed is `STALE_REVISION`, as is a contre sent before the bid it would hit, while others going away or resuming does not invalidate it. Continue and resume ignore the revision.
 
 **Limits:** 16 KB per message, 10 joins per minute and 40 commands per 10 s per socket.
 
@@ -48,6 +49,7 @@ Commands are acknowledged with `{success: true, actionId, revision}` or `{succes
 `protocolVersion`, `gameId`, `matchId`, `practiceMode`, `targetScore`, `revision`, `phase`, `serverTimeMs`, `turnDeadlineMs?` (absent while a bot is to move, and when one person plays with bots in a development game), `handNumber`, `dealerId`, `currentPlayerId?`, and:
 
 - `players[4]` in seat order: `{id, name, team: 0|1, cardCount, belote: 0|1|2, ready, bot?, suspended?, left?}`. `belote` is 1 after "belote" and 2 after "rebelote".
+- `openingRoll?`: during `ROLLING`, `{round, seats, rolls: [{seat, value, round}], endsAtMs}`. The server rolls for bots, and at `endsAtMs` for everyone who has not. Seats tied for the highest roll again in the next round; otherwise the highest deals the first hand. No cards are dealt yet, `handNumber` is 0 and `dealerId` means nothing.
 - `bids[]`: this hand's `{seat, kind, points?, suit?}`. `contract?`: `{seat, points, suit, multiplier: 1|2|4}`.
 - `bidPause?`: a bid was just made and can be contred; the next player's turn has not begun. `legalBids.turn` is false for players who may only contre.
 - `misdeal?`: `{seat, suit, cards}` while a cancelled deal is shown. Nobody can act, and the next hand follows by itself.
@@ -57,7 +59,7 @@ Commands are acknowledged with `{success: true, actionId, revision}` or `{succes
 - `winnerTeam?`, and `ownerId?` for lobby games.
 - `self` (`beloteSuits` are the suits in which 170 and 180 may be bid): `{playerId, hand, legalCards, canClaim, legalBids?: {turn, minPoints?, beloteSuits?, contre, surcontre}}`.
 
-Phases: `BIDDING`, `PLAYING`, `HAND_COMPLETE`, `GAME_OVER`. Other players' hands, the deck and who holds the belote are never sent. Real examples are in `docs/fixtures/`; regenerate them with `UPDATE_FIXTURES=1 npm test`. The Flutter tests decode every one.
+Phases: `ROLLING` (platform matches only, before the first hand), `BIDDING`, `PLAYING`, `HAND_COMPLETE`, `GAME_OVER`. Other players' hands, the deck and who holds the belote are never sent. Real examples are in `docs/fixtures/`; regenerate them with `UPDATE_FIXTURES=1 npm test`. The Flutter tests decode every one.
 
 ## Development lobby
 

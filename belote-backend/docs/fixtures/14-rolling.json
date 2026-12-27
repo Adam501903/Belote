@@ -1,0 +1,108 @@
+{
+  "protocolVersion": 1,
+  "gameId": "opaque-backend-instance-id",
+  "matchId": 127,
+  "practiceMode": false,
+  "targetScore": 1000,
+  "revision": 6,
+  "phase": "ROLLING",
+  "openingRoll": {
+    "round": 2,
+    "seats": [
+      1,
+      3
+    ],
+    "rolls": [
+      {
+        "seat": 1,
+        "value": 5,
+        "round": 1
+      },
+      {
+        "seat": 2,
+        "value": 2,
+        "round": 1
+      },
+      {
+        "seat": 3,
+        "value": 5,
+        "round": 1
+      },
+      {
+        "seat": 0,
+        "value": 1,
+        "round": 1
+      },
+      {
+        "seat": 3,
+        "value": 4,
+        "round": 2
+      }
+    ],
+    "endsAtMs": 1797120023000
+  },
+  "serverTimeMs": 1797120009000,
+  "handNumber": 0,
+  "dealerId": "firebase-uid-carol",
+  "players": [
+    {
+      "id": "firebase-uid-alice",
+      "name": "Alice",
+      "team": 0,
+      "cardCount": 0,
+      "belote": 0,
+      "ready": false
+    },
+    {
+      "id": "firebase-uid-bob",
+      "name": "Bob",
+      "team": 1,
+      "cardCount": 0,
+      "belote": 0,
+      "ready": false
+    },
+    {
+      "id": "firebase-uid-carol",
+      "name": "Carol",
+      "team": 0,
+      "cardCount": 0,
+      "belote": 0,
+      "ready": false
+    },
+    {
+      "id": "firebase-uid-dave",
+      "name": "Dave",
+      "team": 1,
+      "cardCount": 0,
+      "belote": 0,
+      "ready": false
+    }
+  ],
+  "bids": [],
+  "trick": [],
+  "tricks": [
+    0,
+    0
+  ],
+  "tricksBySeat": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "points": [
+    0,
+    0
+  ],
+  "scores": [
+    0,
+    0
+  ],
+  "history": [],
+  "self": {
+    "playerId": "firebase-uid-bob",
+    "hand": [],
+    "legalCards": [],
+    "canClaim": false
+  }
+}

@@ -4,7 +4,7 @@
 - **Variant:** contrée (coinched belote) with obligatory overtrumping and the imposed undercut, scored by the bid. The text is original; no rulebook is quoted.
 - **Players:** exactly 4, in two teams. Seats follow the roster: the 1st and 3rd players are partners against the 2nd and 4th. In a development lobby players choose their seats before the start, and can ask each other to swap. Play goes anticlockwise.
 - **Cards:** 32 (7 to ace). Trumps rank J, 9, A, 10, K, Q, 8, 7 and count 20, 14, 11, 10, 4, 3, 0, 0. Other suits rank A, 10, K, Q, J, 9, 8, 7 and count 11, 10, 4, 3, 2, 0, 0, 0. The last trick is worth 10, so a hand holds 162 points.
-- **Deal:** a fresh shuffle every hand, dealt 3-2-3. The last player in the roster deals first, then the deal moves to the next player.
+- **Deal:** a fresh shuffle every hand, dealt 3-2-3. On ElBat7a everyone rolls a die and the highest deals first, ties rolling again; in the development app the last player deals first. Then the deal moves to the next player.
 
 - **Misdeal:** if anyone is dealt seven or eight cards of one suit, the hand is cancelled before the bidding. The cards are shown to everyone, nobody scores, and the next player deals.
 

@@ -4,7 +4,7 @@ import { checkClaim, ClaimedTrick } from './claim';
 
 export type Suit = 'clubs' | 'diamonds' | 'hearts' | 'spades';
 export type Rank = '7' | '8' | '9' | '10' | 'J' | 'Q' | 'K' | 'A';
-export type Phase = 'BIDDING' | 'PLAYING' | 'HAND_COMPLETE' | 'GAME_OVER';
+export type Phase = 'ROLLING' | 'BIDDING' | 'PLAYING' | 'HAND_COMPLETE' | 'GAME_OVER';
 export type Seat = 0 | 1 | 2 | 3;
 /** Seats 0 and 2 against seats 1 and 3. */
 export type Team = 0 | 1;
@@ -62,6 +62,17 @@ export interface Claim {
   readonly counter: readonly ClaimedTrick[];
 }
 
+/** Before the first deal everyone rolls a die. The highest deals; those tied for it roll again. */
+export interface OpeningRoll {
+  readonly round: number;
+  /** Who rolls in this round. */
+  readonly seats: readonly Seat[];
+  /** Every roll so far, of all rounds. */
+  readonly rolls: readonly { readonly seat: Seat; readonly value: number; readonly round: number }[];
+  /** When the dice are rolled for whoever has not. */
+  readonly endsAtMs: number;
+}
+
 export interface Player {
   readonly id: string;
   readonly name: string;
@@ -85,6 +96,7 @@ export interface GameState {
   readonly players: readonly [Player, Player, Player, Player];
   readonly createdAt: number;
   phase: Phase;
+  openingRoll?: OpeningRoll;
   revision: number;
   /** Revision at which the current turn began. Only that player can act, so anything they saw since is current. */
   turnSince: number;
@@ -140,6 +152,7 @@ export interface GameView {
   readonly targetScore: TargetScore;
   readonly revision: number;
   readonly phase: Phase;
+  readonly openingRoll?: OpeningRoll;
   readonly serverTimeMs: number;
   readonly turnDeadlineMs?: number;
   readonly handNumber: number;
@@ -208,6 +221,11 @@ export const BOT_MOVE_MS = 1_000;
 export const BOT_AFTER_TRICK_MS = 3_200;
 export const BOT_AFTER_DEAL_MS = 4_500;
 export const BOT_NEXT_HAND_MS = 6_000;
+/** How long each round of the opening roll waits for its players. */
+export const ROLL_MS = 15_000;
+/** Time to see a tie, and then who deals. */
+export const ROLL_TIE_MS = 2_500;
+export const ROLL_RESULT_MS = 5_000;
 /** This many cards of one suit in a hand cancel the deal. */
 const MISDEAL_CARDS = 7;
 /** Time to deal, and then to see why the hand is cancelled. */
@@ -264,6 +282,8 @@ export function createGame(input: {
   targetScore?: TargetScore;
   practiceMode?: boolean;
   turnTimeoutMs?: number;
+  /** Without it the last player deals first. */
+  rollForDealer?: boolean;
   now?: number;
   random?: RandomInt;
 }): GameState {
@@ -295,9 +315,60 @@ export function createGame(input: {
     scores: [0, 0],
     history: [],
   };
-  dealHand(state, input.random);
+  if (input.rollForDealer) startRoll(state, 1, [0, 1, 2, 3], [], state.createdAt);
+  else dealHand(state, input.random);
   state.turnSince = state.revision;
   return state;
+}
+
+function startRoll(state: GameState, round: number, seats: readonly Seat[], rolls: OpeningRoll['rolls'], now: number): void {
+  state.phase = 'ROLLING';
+  state.openingRoll = { round, seats, rolls, endsAtMs: now + ROLL_MS };
+  state.turnSince = state.revision + 1;
+}
+
+const yetToRoll = ({ seats, rolls, round }: OpeningRoll): Seat[] =>
+  seats.filter((seat) => !rolls.some((roll) => roll.seat === seat && roll.round === round));
+
+/** Whoever rolled highest in this round: more than one is a tie. */
+function highestRollers({ rolls, round }: OpeningRoll): Seat[] {
+  const latest = rolls.filter((roll) => roll.round === round);
+  const best = Math.max(...latest.map((roll) => roll.value));
+  return latest.filter((roll) => roll.value === best).map((roll) => roll.seat);
+}
+
+export function rollDice(state: GameState, playerId: string, random?: RandomInt): void {
+  const seat = actingSeat(state, playerId, 'ROLLING', false);
+  if (!yetToRoll(state.openingRoll!).includes(seat)) throw new Error('CANNOT_ROLL');
+  rollFrom(state, seat, random);
+  state.revision += 1;
+}
+
+function rollFrom(state: GameState, seat: Seat, random: RandomInt = (max) => randomInt(max)): void {
+  const roll = state.openingRoll!;
+  state.openingRoll = { ...roll, rolls: [...roll.rolls, { seat, value: random(6) + 1, round: roll.round }] };
+}
+
+/** The wait is over: bots roll one by one, and time running out rolls for everyone else. Then a tie is rolled again, or the first hand is dealt. */
+function advanceRoll(state: GameState, now: number): void {
+  const roll = state.openingRoll!;
+  const waiting = yetToRoll(roll);
+  if (waiting.length > 0) {
+    const bot = waiting.find((seat) => isAutomatic(state.players[seat]));
+    for (const seat of now >= roll.endsAtMs || bot === undefined ? waiting : [bot]) rollFrom(state, seat);
+  } else {
+    const highest = highestRollers(roll);
+    if (highest.length > 1) startRoll(state, roll.round + 1, highest, roll.rolls, now);
+    else dealFirstHand(state, highest[0]);
+  }
+  state.revision += 1;
+}
+
+export function dealFirstHand(state: GameState, dealer: Seat): void {
+  delete state.openingRoll;
+  // dealHand moves the deal on by one.
+  state.dealer = after(dealer, 3);
+  dealHand(state);
 }
 
 function setTurn(state: GameState, seat: Seat): void {
@@ -672,6 +743,10 @@ export function refreshDeadline(state: GameState, now: number, extraMs = 0): voi
     delete state.deadlineKey;
     return;
   }
+  if (state.openingRoll) {
+    refreshRollDeadline(state, state.openingRoll, now);
+    return;
+  }
   const between = state.phase === 'HAND_COMPLETE';
   const automatic = isWaitAutomatic(state);
   const openEnded = !automatic && isSolo(state);
@@ -685,6 +760,16 @@ export function refreshDeadline(state: GameState, now: number, extraMs = 0): voi
     return;
   }
   state.deadlineMs = now + (automatic ? botDelay(state) : state.turnTimeoutMs + extraMs);
+}
+
+function refreshRollDeadline(state: GameState, roll: OpeningRoll, now: number): void {
+  const waiting = yetToRoll(roll);
+  const automatic = waiting.some((seat) => isAutomatic(state.players[seat]));
+  const key = `ROLL:${roll.round}:${roll.rolls.length}:${automatic}`;
+  if (key === state.deadlineKey) return;
+  state.deadlineKey = key;
+  if (waiting.length === 0) state.deadlineMs = now + (highestRollers(roll).length > 1 ? ROLL_TIE_MS : ROLL_RESULT_MS);
+  else state.deadlineMs = automatic ? now + BOT_MOVE_MS : roll.endsAtMs;
 }
 
 const isLastCard = (state: GameState): boolean =>
@@ -709,6 +794,10 @@ function botDelay(state: GameState): number {
 /** Once the deadline has passed, a last card is played; otherwise whoever the table waits for is marked away and a bot moves. */
 export function expireTurn(state: GameState, now: number): void {
   if (state.deadlineMs === undefined || now < state.deadlineMs) return;
+  if (state.phase === 'ROLLING') {
+    advanceRoll(state, now);
+    return;
+  }
   if (state.phase === 'HAND_COMPLETE') {
     for (const player of present(state)) if (!player.ready) player.suspendedAt = now;
     dealIfAllReady(state);
@@ -739,7 +828,7 @@ export function projectForPlayer(state: GameState, playerId: string, now = Date.
   const seat = seatOf(state, playerId);
   const turnBased = (state.phase === 'BIDDING' && !state.misdeal) || state.phase === 'PLAYING';
   const bids = legalBids(state, seat);
-  const waiting = state.phase !== 'GAME_OVER' && !isWaitAutomatic(state);
+  const waiting = state.phase !== 'GAME_OVER' && state.phase !== 'ROLLING' && !isWaitAutomatic(state);
   return {
     protocolVersion: 1,
     gameId: state.gameId,
@@ -748,6 +837,7 @@ export function projectForPlayer(state: GameState, playerId: string, now = Date.
     targetScore: state.targetScore,
     revision: state.revision,
     phase: state.phase,
+    ...(state.openingRoll ? { openingRoll: state.openingRoll } : {}),
     serverTimeMs: now,
     ...(state.deadlineMs !== undefined && waiting ? { turnDeadlineMs: state.deadlineMs } : {}),
     handNumber: state.handNumber,

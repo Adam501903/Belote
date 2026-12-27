@@ -1,4 +1,4 @@
-import './seed';
+import { skipRoll } from './seed';
 import assert from 'node:assert/strict';
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import { ExecutionContext } from '@nestjs/common';
@@ -25,6 +25,7 @@ const players = IDS.map((id) => ({ id, name: id.toUpperCase() }));
 
 /** Plays a platform match to 1,000: whoever speaks first takes 90, then everyone plays their first legal card. */
 function playToEnd(games: GameService, gameId: string): void {
+  skipRoll(games, gameId);
   for (let step = 0; ; step += 1) {
     const state = (games as unknown as { games: Map<string, GameState> }).games.get(gameId)!;
     state.bidPause = false;

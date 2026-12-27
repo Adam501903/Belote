@@ -1,9 +1,9 @@
-import './seed';
+import { skipRoll } from './seed';
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, NotFoundException } from '@nestjs/common';
 import { RateLimiter } from '../src/common/rate-limiter';
-import { CONTRE_PAUSE_MS, GameState } from '../src/domain/belote';
+import { CONTRE_PAUSE_MS, GameState, ROLL_MS, ROLL_RESULT_MS, Seat } from '../src/domain/belote';
 import { ABANDONED_SOLO_MS, FINISHED_GAME_RETENTION_MS, GameService, LeftPlayer } from '../src/game/game.service';
 
 const players = ['n', 'e', 's', 'w'].map((id) => ({ id, name: id }));
@@ -47,9 +47,49 @@ describe('GameService', () => {
     assert.deepEqual(service.platformSummary(gameId)!.players.map(({ id }) => id), ['n'], 'bots get no result');
   });
 
+  it('opens a platform match with a roll of the dice, which the highest wins', () => {
+    mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
+    try {
+      const service = new GameService();
+      const { gameId } = service.initialize({ matchId: 1, players: players.map((player, seat) => ({ ...player, isBot: seat > 1 })) }).data;
+      const view = () => service.stateForPlayer(gameId, 'n');
+      assert.deepEqual([view().phase, view().self.hand.length, view().currentPlayerId, view().turnDeadlineMs], ['ROLLING', 0, undefined, undefined]);
+      assert.throws(() => service.submitBid(gameId, 'n', { kind: 'pass' }, 'bid_n_0001', 0), ConflictException);
+      service.submitRoll(gameId, 'n', 'roll_n_001', 0);
+      service.submitRoll(gameId, 'n', 'roll_n_001', 0);
+      assert.throws(() => service.submitRoll(gameId, 'n', 'roll_n_002', 0), ConflictException, 'once per round');
+      mock.timers.tick(1_100);
+      mock.timers.tick(1_100);
+      assert.deepEqual(view().openingRoll!.rolls.map((roll) => roll.seat), [0, 2, 3], 'the bots rolled one by one');
+      mock.timers.tick(ROLL_MS);
+      const { rolls } = view().openingRoll!;
+      assert.equal(rolls.length, 4, 'time ran out for the last player');
+      assert.equal(view().players[1].suspended, undefined, 'who is not away for it');
+      assert.ok(rolls.every(({ value }) => value >= 1 && value <= 6));
+
+      // Two tie, so only they roll again.
+      const roll = (values: number[]) => values.map((value, seat) => ({ seat: seat as Seat, value, round: 1 }));
+      const game = stateOf(service, gameId);
+      game.openingRoll = { ...game.openingRoll!, round: 1, seats: [0, 1, 2, 3], rolls: roll([6, 6, 1, 2]) };
+      mock.timers.tick(ROLL_RESULT_MS + 100);
+      assert.deepEqual([view().phase, view().openingRoll!.round, view().openingRoll!.seats], ['ROLLING', 2, [0, 1]]);
+      assert.throws(() => service.submitRoll(gameId, 'e', 'roll_e_001', 0), /Stale/, 'meant for the first round');
+      game.openingRoll = { ...game.openingRoll!, rolls: [...roll([6, 6, 1, 2]), { seat: 0, value: 2, round: 2 }] };
+      service.submitRoll(gameId, 'e', 'roll_e_002', game.revision);
+      game.openingRoll = { ...game.openingRoll!, rolls: [...game.openingRoll!.rolls.slice(0, -1), { seat: 1, value: 3, round: 2 }] };
+      mock.timers.tick(ROLL_RESULT_MS + 100);
+      const dealt = view();
+      assert.deepEqual([dealt.phase, dealt.openingRoll, dealt.handNumber, dealt.dealerId, dealt.self.hand.length], ['BIDDING', undefined, 1, 'e', 8]);
+      service.beforeApplicationShutdown();
+    } finally {
+      mock.timers.reset();
+    }
+  });
+
   it('deduplicates moves, rejects stale ones, and ignores others coming back', () => {
     const service = new GameService();
     const { gameId } = service.initialize({ matchId: 1, players }).data;
+    skipRoll(service, gameId);
     const pass = { kind: 'pass' } as const;
     const revision = service.submitBid(gameId, 'n', pass, 'bid_n_0001', 0);
     assert.equal(service.submitBid(gameId, 'n', pass, 'bid_n_0001', 0), revision, 'a retry gets the same answer');
@@ -66,6 +106,7 @@ describe('GameService', () => {
   it('never lets a contre land on a later bid than the one it was meant for', () => {
     const service = new GameService();
     const { gameId } = service.initialize({ matchId: 1, players }).data;
+    skipRoll(service, gameId);
     const revision = service.submitBid(gameId, 'n', { kind: 'bid', points: 90, suit: 'hearts' }, 'bid_n_0001', 0);
     stateOf(service, gameId).bidPause = false;
     service.submitBid(gameId, 'e', { kind: 'pass' }, 'bid_e_0001', revision);
@@ -163,6 +204,7 @@ describe('GameService', () => {
     try {
       const service = new GameService();
       const { gameId } = service.initialize({ matchId: 1, players, gameConfig: { turnTimeoutSeconds: 90 } }).data;
+      skipRoll(service, gameId);
       service.submitBid(gameId, 'n', { kind: 'pass' }, 'bid_n_0001', 0);
       const view = () => service.stateForPlayer(gameId, 'e');
       assert.equal(view().turnDeadlineMs! - Date.now(), 90_000);

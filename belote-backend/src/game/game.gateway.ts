@@ -146,6 +146,14 @@ export class GameGateway implements OnGatewayInit, OnGatewayDisconnect {
     }
   }
 
+  @SubscribeMessage('roll-dice')
+  rollDice(@ConnectedSocket() client: ClientSocket, @MessageBody() body: unknown) {
+    return this.command(client, body, () => {
+      const command = this.validateControlCommand(body);
+      return [command.actionId, this.games.submitRoll(this.requireGame(client), this.requirePlayer(client), command.actionId, command.expectedRevision)];
+    });
+  }
+
   @SubscribeMessage('place-bid')
   placeBid(@ConnectedSocket() client: ClientSocket, @MessageBody() body: unknown) {
     return this.command(client, body, () => {

@@ -461,6 +461,19 @@ class _BeloteScreenState extends State<BeloteScreen> {
             !kicked
         ? snapshot
         : null;
+    final frame = kicked || snapshot == null ? null : widget.look.frame;
+    Widget content({bool showScore = true}) => Column(
+          children: [
+            _header(kicked ? null : snapshot, canLeave: frame == null),
+            Expanded(
+              child: kicked
+                  ? _message('You left the table.')
+                  : snapshot == null
+                      ? _connectionState()
+                      : _table(snapshot, showScore: showScore),
+            ),
+          ],
+        );
     // The host's results have no way to start a rematch.
     final results = over?.ownerId == null ? widget.look.results : null;
     return Directionality(
@@ -491,23 +504,28 @@ class _BeloteScreenState extends State<BeloteScreen> {
               SafeArea(
                 child: Stack(
                   children: [
-                    Column(
-                      children: [
-                        _header(kicked ? null : snapshot),
-                        Expanded(
-                          child: kicked
-                              ? _message('You left the table.')
-                              : snapshot == null
-                                  ? _connectionState()
-                                  : _table(snapshot),
-                        ),
-                      ],
-                    ),
+                    frame == null
+                        ? content()
+                        : frame(
+                            context,
+                            (
+                              snapshot: snapshot!,
+                              scores: _scores(snapshot),
+                              offlinePlayerIds: _controller.offlinePlayerIds,
+                              onLeave: () => _confirmLeave(snapshot),
+                            ),
+                            content,
+                          ),
                     if (over != null && results == null)
                       Positioned.fill(child: _gameOverPopup(over)),
                   ],
                 ),
               ),
+              if (snapshot?.openingRoll != null && !kicked)
+                if (widget.look.openingRoll case final openingRoll?)
+                  Positioned.fill(
+                    child: openingRoll(context, snapshot!, _controller.roll),
+                  ),
               if (over != null && results != null)
                 Positioned.fill(
                   child: results(
@@ -539,7 +557,7 @@ class _BeloteScreenState extends State<BeloteScreen> {
   bool get _settling => _finishedTrick != null || _collecting;
 
   /// What is happening, whose clock is running, and the table's two buttons.
-  Widget _header(GameSnapshot? snapshot) {
+  Widget _header(GameSnapshot? snapshot, {required bool canLeave}) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 6, 10, 2),
       child: Row(
@@ -568,8 +586,9 @@ class _BeloteScreenState extends State<BeloteScreen> {
                             : Icons.volume_off_rounded,
                         _gold,
                         () => setState(() => _soundOn = !_soundOn)),
-                _iconButton('Leave table', Icons.close_rounded,
-                    const Color(0xFFADB4BA), () => _confirmLeave(snapshot)),
+                if (canLeave)
+                  _iconButton('Leave table', Icons.close_rounded,
+                      const Color(0xFFADB4BA), () => _confirmLeave(snapshot)),
               ],
             ),
           ),
@@ -631,6 +650,7 @@ class _BeloteScreenState extends State<BeloteScreen> {
       'GAME_OVER' => 'Game over',
       _ when snapshot.self.suspended => 'Away',
       _ when _dealing => 'Dealing',
+      'ROLLING' => 'Rolling for the deal',
       'HAND_COMPLETE' => 'Hand complete',
       'BIDDING' when snapshot.misdeal != null => 'New deal',
       'BIDDING' when snapshot.bidPause => 'Any contré?',
@@ -745,7 +765,7 @@ class _BeloteScreenState extends State<BeloteScreen> {
 
   /// The table fills the space it gets. It is laid out on a canvas of that shape but never smaller than the seats
   /// need, then scaled to fit. This player is at the bottom with their partner across, and play goes anticlockwise.
-  Widget _table(GameSnapshot snapshot) {
+  Widget _table(GameSnapshot snapshot, {required bool showScore}) {
     return LayoutBuilder(builder: (context, constraints) {
       // On a very low screen the table scrolls instead of shrinking until it can't be read.
       final space =
@@ -761,7 +781,8 @@ class _BeloteScreenState extends State<BeloteScreen> {
           child: FittedBox(
             fit: BoxFit.fill,
             child: SizedBox.fromSize(
-                size: canvas, child: _layOut(snapshot, canvas, tall)),
+                size: canvas,
+                child: _layOut(snapshot, canvas, tall, showScore)),
           ),
         ),
       );
@@ -775,7 +796,8 @@ class _BeloteScreenState extends State<BeloteScreen> {
         Offset(-62, 0),
       ][fromSelf];
 
-  Widget _layOut(GameSnapshot snapshot, Size canvas, bool tall) {
+  Widget _layOut(
+      GameSnapshot snapshot, Size canvas, bool tall, bool showScore) {
     final table = Rect.fromLTRB(24, TableFelt.endBay + 12, canvas.width - 24,
         canvas.height - TableFelt.endBay - 12);
     final center = canvas.width / 2;
@@ -842,11 +864,12 @@ class _BeloteScreenState extends State<BeloteScreen> {
                   painter:
                       TableFelt(table: table, left: [sideY], right: [sideY])),
         ),
-        Positioned(
-          left: tall ? 36 : 56,
-          top: tall ? 168 : 66,
-          child: _scoreBoard(snapshot, mine),
-        ),
+        if (showScore)
+          Positioned(
+            left: tall ? 36 : 56,
+            top: tall ? 168 : 66,
+            child: _scoreBoard(snapshot, mine),
+          ),
         Positioned(
           right: tall ? 36 : 56,
           top: tall ? 168 : 66,
@@ -1028,14 +1051,20 @@ class _BeloteScreenState extends State<BeloteScreen> {
     const Shadow(blurRadius: 6),
   ];
 
-  /// The game's score. Opens the sheet with every hand.
-  Widget _scoreBoard(GameSnapshot snapshot, int mine) {
+  /// The game's score by team.
+  List<int> _scores(GameSnapshot snapshot) {
     // The result is not given away while the last cards are still on the table. Until a hand is over, lastHand is the
     // one before it, which already counts.
     final early = _settling && snapshot.phase != 'PLAYING';
-    int score(int team) =>
-        snapshot.scores[team] -
-        (early ? snapshot.lastHand?.score[team] ?? 0 : 0);
+    return [
+      for (final (team, score) in snapshot.scores.indexed)
+        score - (early ? snapshot.lastHand?.score[team] ?? 0 : 0),
+    ];
+  }
+
+  /// The game's score. Opens the sheet with every hand.
+  Widget _scoreBoard(GameSnapshot snapshot, int mine) {
+    final scores = _scores(snapshot);
     return Tooltip(
       message: snapshot.history.isEmpty ? '' : 'Show every hand',
       child: InkWell(
@@ -1047,8 +1076,8 @@ class _BeloteScreenState extends State<BeloteScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _scoreLine('US', score(mine), _gold),
-            _scoreLine('THEM', score(1 - mine), Colors.white),
+            _scoreLine('US', scores[mine], _gold),
+            _scoreLine('THEM', scores[1 - mine], Colors.white),
             Text('First to ${snapshot.targetScore}',
                 style: _small.copyWith(fontSize: 11)),
           ],

@@ -26,6 +26,7 @@ import {
   projectForPlayer,
   refreshDeadline,
   resumeGame,
+  rollDice,
   Seat,
   TARGET_SCORES,
   TargetScore,
@@ -130,6 +131,8 @@ export class GameService implements BeforeApplicationShutdown {
       practiceMode,
       targetScore,
       turnTimeoutMs,
+      // The standalone app has no dice: they come from ElBat7a.
+      rollForDealer: !practiceMode,
     });
     this.games.set(gameId, game);
     this.matchGames.set(input.matchId, { fingerprint, gameId });
@@ -387,6 +390,12 @@ export class GameService implements BeforeApplicationShutdown {
     throw new ForbiddenException('Spectating is not enabled');
   }
 
+  submitRoll(gameId: string, playerId: string, actionId: string, expectedRevision: number): number {
+    return this.applyAction(gameId, playerId, actionId, expectedRevision, { type: 'roll' }, (game) => {
+      rollDice(game, playerId);
+    });
+  }
+
   submitBid(gameId: string, playerId: string, bid: BidInput, actionId: string, expectedRevision: number): number {
     return this.applyAction(gameId, playerId, actionId, expectedRevision, { type: 'bid', bid }, (game) => {
       placeBid(game, playerId, bid);
@@ -577,6 +586,8 @@ export class GameService implements BeforeApplicationShutdown {
         throw new ConflictException('Bidding 170 or 180 takes the king and queen of that suit');
       case 'ILLEGAL_CARD':
         throw new ConflictException('You cannot play that card');
+      case 'CANNOT_ROLL':
+        throw new ConflictException('You are not rolling now');
       case 'CANNOT_CLAIM':
         throw new ConflictException('You can only claim the rest when you lead, with at least two cards');
       case 'BID_PAUSE':

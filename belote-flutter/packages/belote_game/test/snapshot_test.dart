@@ -33,6 +33,10 @@ void main() {
     expect(contred.legalBids!.amounts('hearts'), isEmpty);
     final away = fixture('05-player-away');
     expect(away.players.where((player) => player.suspended), hasLength(1));
+    final rolling = fixture('14-rolling');
+    expect(rolling.openingRoll!.waiting, [1], reason: 'Bob tied with Dave');
+    expect(rolling.openingRoll!.highest, [3]);
+    expect(rolling.canRoll, isTrue);
     final over = fixture('07-game-over');
     expect(over.winnerTeam, 0);
     expect(over.ownerId, over.selfPlayerId);

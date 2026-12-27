@@ -88,6 +88,15 @@ class GameController extends ChangeNotifier {
     }
   }
 
+  /// Rolls the die for the first deal.
+  void roll() {
+    final current = snapshot;
+    if (current == null || !current.canRoll) return;
+    errorMessage = null;
+    _client?.roll(current.revision);
+    _notify();
+  }
+
   void bid(String kind, {int? points, String? suit}) {
     final current = snapshot;
     if (current?.legalBids == null) return;

@@ -1,3 +1,4 @@
+import 'package:belote_game/belote_game.dart';
 import 'package:belote_game/src/widgets/bid_picker.dart';
 import 'package:belote_game/src/widgets/table_motion.dart';
 import 'package:flutter/gestures.dart';
@@ -794,6 +795,40 @@ void main() {
     // 32 faces, the back and the four suit symbols.
     expect(imageCache.currentSize, 37);
     expect(imageCache.pendingImageCount, 0);
+  });
+
+  testWidgets(
+      'the host draws the opening roll and the frame, then the cards are dealt',
+      (tester) async {
+    final table = FakeTable(fixture('14-rolling'));
+    addTearDown(table.dispose);
+    await tester.pumpWidget(MaterialApp(
+      home: BeloteScreen(
+        launch: table.launch,
+        host: table.host,
+        controller: table,
+        look: TableLook(
+          openingRoll: (context, snapshot, onRoll) => TextButton(
+              onPressed: onRoll,
+              child: Text('ROUND ${snapshot.openingRoll!.round}')),
+          frame: (context, frame, table) => Column(children: [
+            TextButton(onPressed: frame.onLeave, child: const Text('EXIT')),
+            Expanded(child: table(showScore: false)),
+          ]),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('ROUND 2'));
+    expect(table.moves, ['roll']);
+    table.show(fixture('01-bidding'));
+    await run(tester, 4500);
+    expect(find.text('ROUND 2'), findsNothing);
+    expect(find.byType(BidPicker), findsOneWidget);
+    expect(find.byTooltip('Leave table'), findsNothing);
+    expect(find.byKey(const ValueKey('scores')), findsNothing);
+    await tester.tap(find.text('EXIT'));
+    await run(tester, 400);
+    expect(find.text('Leave the table?'), findsOneWidget);
   });
 
   testWidgets('leaving an unfinished game asks first', (tester) async {

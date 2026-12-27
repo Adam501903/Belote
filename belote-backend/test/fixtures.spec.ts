@@ -20,6 +20,7 @@ import {
   playCard,
   projectForPlayer as project,
   refreshDeadline,
+  rollDice,
 } from '../src/domain/belote';
 
 const DIR = join(__dirname, '..', 'docs', 'fixtures');
@@ -108,6 +109,14 @@ function build(): Record<string, unknown> {
   for (const code of ['7C', 'AC', 'QC', '8C']) playCard(lost, IDS[lost.turn], parse(code)[0], T + 9_000);
   refreshDeadline(lost, T + 9_000);
   fixtures['13-bid-lost'] = projectForPlayer(lost, ALICE, T + 9_000);
+  const rolling: GameState = createGame({
+    gameId: 'opaque-backend-instance-id', matchId: 127, now: T, rollForDealer: true, players: IDS.map((id, seat) => ({ id, name: NAMES[seat] })),
+  });
+  for (const [seat, die] of [[1, 5], [2, 2], [3, 5], [0, 1]]) rollDice(rolling, IDS[seat], () => die - 1);
+  refreshDeadline(rolling, T + 4_000);
+  expireTurn(rolling, T + 8_000);
+  rollDice(rolling, DAVE, () => 3);
+  fixtures['14-rolling'] = projectForPlayer(rolling, BOB, T + 9_000);
   fixtures['08-error-ack'] = { success: false, code: 'CONFLICT', message: 'You cannot play that card', actionId: 'client-action-0001' };
   return fixtures;
 }
